@@ -289,3 +289,12 @@ Built from Version 6 (V6 stays frozen in v6_2026-11-27/, last live V6 = 17958080
   - 🤖 "Looks like…": a Quick, Draw! doodle model (MobileViT-small, 345 things, 5.9 MB, runs in the browser) guesses after each line; tapping a guess swaps in a neat version (emoji art for ~200 things), Undo brings the drawing back.
   - Use the drawing as: prop in right/left hand or on the head (rigged puppet layer), prop on the stage, scene background, a picture in the Puppet folders, or straight into any puppet slot (draw a character piece by piece).
 - Page size now ~265 MB of the 268 MB limit.
+
+### Version 8 — moved to a real web app — 2026-11-28
+- Code on GitHub: https://github.com/DigitalCanva002/wiggle-buddy (first upload = Version 8, commit dc18220).
+- Live on Vercel (free Hobby): https://wiggle-buddy.vercel.app — every upload to GitHub goes live automatically.
+- Big 3D-head model (TripoSR int8) now downloads from Hugging Face on first use and is cached by the browser; project size 23 MB.
+- Save / Save movie use normal browser downloads; auto-save uses the browser's own storage.
+- Cross-origin isolation is on, so AI models can use several CPU cores.
+- Tested on the live site: demo puppet, animate, draw + doodle AI, reload restores the project, no errors.
+- The old Claude page (Version 8) stays as a demo; new work happens here.
