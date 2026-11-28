@@ -192,7 +192,7 @@ main.port #stagewrap{max-width:min(100%,calc((100vh - 110px)*9/16));margin-inlin
 #toast.show{transform:translate(-50%,0)}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 
-/* ===== V9 studio layout: tool rail · big stage · settings · timeline dock ===== */
+/* ===== V8 studio layout: tool rail · big stage · settings · timeline dock ===== */
 body.studio{--hdrH:64px;--dockH:0px;--fw:84px}
 body.studio header{padding:8px max(1.2vw,10px);gap:10px}
 body.studio header .steps{display:none}
@@ -253,6 +253,42 @@ body.studio .trow.scn .tlab{height:22px}
   #dock .dockbar>*{flex:0 0 auto}
   #dock .dockbar .speed{min-width:170px}
   #dock .dsize{margin-left:0}
+}
+
+/* ===== V8 big-stage mode: panels float over the stage and hide, 📌 pins them ===== */
+body.float{--railW:96px}
+body.float.railMini{--railW:60px}
+body.float main,body.float main.kit,body.float main.kit.nolib{grid-template-columns:var(--railW) var(--treeC,0px) minmax(0,1fr) var(--sideC,0px);column-gap:12px}
+body.float.treePin main.kit:not(.nolib){--treeC:290px}
+body.float.sidePin main{--sideC:370px}
+body.float #rail{grid-column:1}
+body.float #stagewrap{grid-column:3}
+body.float #tree{grid-column:2}
+body.float #side{grid-column:4}
+body.float:not(.sidePin) #side{position:fixed;right:10px;top:calc(var(--hdrH) + 6px);bottom:calc(var(--dockH) + 8px);width:min(370px,calc(100vw - 120px));max-height:none;z-index:45;background:var(--paper,#FFF8EC);border:4px solid var(--ink);border-radius:22px;padding:8px;box-shadow:0 10px 0 rgba(43,35,64,.18),0 20px 40px rgba(43,35,64,.25);transform:translateX(calc(100% + 40px));transition:transform .22s ease;visibility:hidden}
+body.float.sideOpen:not(.sidePin) #side{transform:none;visibility:visible}
+body.float:not(.treePin) main.kit:not(.nolib) #tree{position:fixed;left:calc(var(--railW) + 22px);top:calc(var(--hdrH) + 6px);bottom:calc(var(--dockH) + 8px);width:290px;max-height:none;z-index:44;box-shadow:0 10px 0 rgba(43,35,64,.18),0 20px 40px rgba(43,35,64,.25)}
+body.float.railMini #rail .pill>span:not(.ri),body.float.railMini #rail .rbtn>span:not(.ri){display:none}
+body.float.railMini #rail .pill,body.float.railMini #rail .rbtn{width:52px;min-height:48px;border-radius:14px}
+.pbar{display:none}
+body.float .pbar{display:flex;gap:6px;justify-content:flex-end;position:sticky;top:-8px;z-index:5;background:var(--paper,#FFF8EC);padding:2px 0 6px;margin:-2px 0 4px}
+.pbar button{border:3px solid var(--ink);background:#fff;border-radius:12px;font:inherit;font-weight:800;font-size:13px;padding:3px 10px;cursor:pointer;color:var(--ink)}
+.pbar button.on{background:var(--grape);color:#fff;border-color:var(--grape)}
+#sideTab{display:none}
+body.float:not(.sidePin):not(.sideOpen) #sideTab{display:flex;flex-direction:column;align-items:center;gap:2px;position:fixed;right:0;top:40%;z-index:44;border:3px solid var(--ink);border-right:0;border-radius:16px 0 0 16px;background:var(--sun);font:inherit;font-weight:900;font-size:12px;padding:10px 6px;cursor:pointer;box-shadow:-3px 4px 0 var(--ink);color:var(--ink)}
+#sideTab .ri{font-size:22px}
+#dock.mini .frames{display:none}
+#dock .dockbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+#dock .dockbar>*{flex:0 0 auto}
+#dock .dsize{margin-left:auto}
+@media(max-height:860px){
+  #rail .pill,#rail .rbtn{min-height:48px;gap:0}
+  #rail .ri{font-size:20px}
+  #dock .dockbar .btn{min-height:38px;padding:2px 8px;font-size:12px}
+  #dock .dockbar .btn .e{font-size:15px}
+  body.studio .frame{height:calc(var(--fw)*.5)}
+  body.studio .tlab{height:calc(var(--fw)*.5)}
+  #dock .frames{max-height:30vh}
 }
 </style>
 </head>
@@ -614,6 +650,7 @@ body.studio .trow.scn .tlab{height:22px}
     </div>
   </div>
 </div>
+<button id="sideTab" title="Show the options"><span class="ri">⚙️</span>Options</button>
 </main>
 <section id="dock" aria-label="Timeline"></section>
 <div id="cutModal" class="cutm hidden" role="dialog" aria-modal="true" aria-label="Cut out the background">
@@ -2905,7 +2942,7 @@ $('dpSlot').onchange=async e=>{const k=e.target.value;e.target.value='';if(!k)re
 addEventListener('resize',()=>{if(!$('drawPad').classList.contains('hidden'))dpFit()});
 
 
-/* ===== V9 studio layout wiring ===== */
+/* ===== V8 studio layout wiring ===== */
 function pillHTML(t){const m=String(t).match(/^(\d+)\s*·\s*(.+?)\s+(\S+)$/u);return m?`<span class="ri">${m[3]}</span><span>${m[2]}</span><span class="rn">${m[1]}</span>`:`<span class="ri">${t.split(' ')[0]}</span><span>${t.split(' ').slice(1).join(' ')}</span>`}
 (function studio(){
   document.body.classList.add('studio');const rail=$('rail'),nav=document.querySelector('header nav.steps');
@@ -2919,13 +2956,43 @@ function pillHTML(t){const m=String(t).match(/^(\d+)\s*·\s*(.+?)\s+(\S+)$/u);re
   bar.insertAdjacentHTML('beforeend','<div class="dsize" role="group" aria-label="Timeline size"><button data-z="56" title="Small frames">S</button><button data-z="84" title="Medium frames">M</button><button data-z="124" title="Big frames">L</button></div>');
   card.insertBefore(bar,$('frames'));
   const setZ=z=>{document.body.style.setProperty('--fw',z+'px');bar.querySelectorAll('[data-z]').forEach(b=>b.classList.toggle('on',+b.dataset.z===z));try{localStorage.setItem('wb_fw',z)}catch(e){}};
-  bar.querySelector('.dsize').onclick=e=>{const b=e.target.closest('[data-z]');if(b){setZ(+b.dataset.z);renderKeys()}};
+  bar.querySelector('.dsize').onclick=e=>{const b=e.target.closest('[data-z]');if(b&&b.dataset.z){setZ(+b.dataset.z);renderKeys()}};
   let z=84;try{z=+localStorage.getItem('wb_fw')||(innerWidth<900?56:84)}catch(e){}setZ(z);
   // keep the stage and panels sized around the dock and header
   const hdr=document.querySelector('header'),ro=new ResizeObserver(()=>{document.body.style.setProperty('--dockH',(document.body.classList.contains('hasdock')?dock.offsetHeight:0)+'px');document.body.style.setProperty('--hdrH',hdr.offsetHeight+'px')});ro.observe(dock);ro.observe(hdr);
 })();
 function syncRail(){const r=$('railLib');if(r){const kit=$('main').classList.contains('kit');r.classList.toggle('hidden',!kit);r.classList.toggle('on',kit&&!$('main').classList.contains('nolib'))}}
 function finfoUpd(){const e=$('finfo');if(!e)return;const N=Math.max(chN(),S.keys.length),f=Math.max(0,S.fi);e.textContent=S.keys.length?`Frame ${f+1} / ${N} · ${(f/S.fps).toFixed(1)} s`:'No frames yet'}
+
+
+/* ===== V8 big-stage mode wiring ===== */
+(function bigStage(){
+  const B=document.body,ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}};
+  const side=$('side'),tree=$('tree'),rail=$('rail');
+  side.insertAdjacentHTML('afterbegin','<div class="pbar"><button id="sidePinB" title="Keep the options open beside the stage">📌 Pin</button><button id="sideX" title="Hide the options">✕ Hide</button></div>');
+  tree.querySelector('h2').insertAdjacentHTML('afterend','<div class="pbar"><button id="treePinB" title="Keep the folders open beside the stage">📌 Pin</button></div>');
+  rail.insertAdjacentHTML('afterbegin','<button class="rbtn" id="railMiniB" title="Make the section buttons smaller"><span class="ri">◀</span><span>Smaller</span></button>');
+  const fit=()=>{B.classList.toggle('float',innerWidth>900)};fit();addEventListener('resize',fit);
+  const pin=(k,on)=>{B.classList.toggle(k,on);ls('wb_'+k,on?1:0);$(k+'B').classList.toggle('on',on);$(k+'B').textContent=on?'📌 Pinned':'📌 Pin'};
+  pin('sidePin',ls('wb_sidePin')==='1');pin('treePin',ls('wb_treePin')==='1');
+  const mini=on=>{B.classList.toggle('railMini',on);ls('wb_railMini',on?1:0);$('railMiniB').innerHTML=on?'<span class="ri">▶</span>':'<span class="ri">◀</span><span>Smaller</span>'};mini(ls('wb_railMini')==='1');
+  $('railMiniB').onclick=()=>mini(!B.classList.contains('railMini'));
+  $('sidePinB').onclick=()=>pin('sidePin',!B.classList.contains('sidePin'));
+  $('treePinB').onclick=()=>pin('treePin',!B.classList.contains('treePin'));
+  window.sideShow=on=>B.classList.toggle('sideOpen',on);
+  $('sideX').onclick=()=>sideShow(false);$('sideTab').onclick=()=>sideShow(true);
+  rail.addEventListener('click',e=>{if(e.target.closest('.pill[data-step]'))setTimeout(()=>{sideShow(true);side.scrollTop=0},0)});
+  // working on the stage hides the floating panels; picking a part brings the options back
+  let downSel=null;
+  cv.addEventListener('pointerdown',()=>{downSel=S.mode==='kit'?K.sel:null;if(!B.classList.contains('float'))return;if(!B.classList.contains('sidePin'))sideShow(false);if(!B.classList.contains('treePin')&&$('main').classList.contains('kit')&&!$('main').classList.contains('nolib')&&S.step>=2)setLib(false),syncRail()});
+  addEventListener('pointerup',e=>{if(e.target!==cv||!B.classList.contains('float'))return;if(S.mode==='kit'&&(S.step===2||S.step===3)&&K.sel)sideShow(true)});
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&B.classList.contains('sideOpen'))sideShow(false)});
+  // timeline can fold down to just its buttons
+  const bar=$('dock').querySelector('.dsize');bar.insertAdjacentHTML('beforeend','<button id="dockFold" title="Fold the timeline">▾</button>');
+  const fold=on=>{$('dock').classList.toggle('mini',on);$('dockFold').textContent=on?'▴':'▾';ls('wb_dockMini',on?1:0)};fold(ls('wb_dockMini')==='1');
+  $('dockFold').onclick=e=>{e.stopPropagation();fold(!$('dock').classList.contains('mini'))};
+  sideShow(true);
+})();
 
 /* ================= V7: several characters on one stage, scenes with their own backgrounds =================
    Each character keeps its own kit (K, KSLOTS, KS) and its own frames/pose (fields in CHF). The one being edited

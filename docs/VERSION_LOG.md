@@ -305,3 +305,6 @@ Built from Version 6 (V6 stays frozen in v6_2026-11-27/, last live V6 = 17958080
 - Time ruler above the rows (seconds marked), current frame highlighted.
 - Folders open by themselves for Parts and Skeleton, hide during animation (🗂️ Folders button brings them back).
 - Phone: rail becomes a sliding row on top; dock controls scroll sideways.
+- Big-stage mode (laptop/tablet): stage fills the screen; options panel floats over the right side, opens when you tap a section or pick a part, hides when you work on the stage. 📌 Pin keeps it beside the stage. ⚙️ Options tab brings it back.
+- Folders float too (📌 Pin to keep them docked). Section buttons can shrink to icons (◀ Smaller). Timeline folds to one row (▾).
+- Short screens: smaller section buttons, timeline buttons on one sliding row.
