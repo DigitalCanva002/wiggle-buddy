@@ -191,6 +191,69 @@ main.port #stagewrap{max-width:min(100%,calc((100vh - 110px)*9/16));margin-inlin
 #toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,160%);background:var(--ink);color:#fff;font-weight:800;padding:10px 20px;border-radius:999px;transition:transform .25s;z-index:9;max-width:92vw;text-align:center}
 #toast.show{transform:translate(-50%,0)}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
+
+/* ===== V9 studio layout: tool rail · big stage · settings · timeline dock ===== */
+body.studio{--hdrH:64px;--dockH:0px;--fw:84px}
+body.studio header{padding:8px max(1.2vw,10px);gap:10px}
+body.studio header .steps{display:none}
+body.studio main{grid-template-columns:96px minmax(0,1fr) 380px;gap:14px;padding:0 max(1.2vw,10px) 14px}
+body.studio main.kit{grid-template-columns:96px 300px minmax(0,1fr) 380px}
+body.studio main.kit.nolib{grid-template-columns:96px minmax(0,1fr) 380px}
+#rail{display:none}
+body.studio #rail{display:flex;flex-direction:column;gap:8px;position:sticky;top:8px;align-self:start;max-height:calc(100vh - var(--dockH) - 16px);overflow-y:auto;padding:2px 2px 8px}
+#rail .steps{display:flex;flex-direction:column;gap:8px;margin:0;flex-wrap:nowrap}
+#rail .pill,#rail .rbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:88px;min-height:60px;padding:4px;border-radius:18px;font-size:13px;line-height:1.1;text-align:center;box-shadow:0 4px 0 var(--ink)}
+#rail .rbtn{border:3px solid var(--ink);background:#fff;font:inherit;font-weight:800;font-size:13px;cursor:pointer;color:var(--ink)}
+#rail .rbtn.on{background:var(--sun)}
+#rail .ri{font-size:24px;line-height:1}
+#rail .rn{display:none}
+#rail hr{border:0;border-top:3px dashed rgba(43,35,64,.2);margin:2px 0;width:100%}
+body.studio #stagewrap{margin-inline:auto;width:100%;max-width:min(100%,calc((100vh - var(--hdrH) - var(--dockH) - 34px) * 16 / 9));top:8px}
+body.studio main.port #stagewrap{max-width:min(100%,calc((100vh - var(--hdrH) - var(--dockH) - 34px) * 9 / 16))}
+body.studio #side{max-height:calc(100vh - var(--dockH) - 16px);top:8px}
+body.studio #tree{max-height:calc(100vh - var(--dockH) - 16px);top:8px}
+body.studio #libShow{display:none!important}
+#dock{display:none}
+body.studio.hasdock #dock{display:block;position:sticky;bottom:0;z-index:30;background:var(--paper,#FFF8EC);border-top:4px solid var(--ink);box-shadow:0 -6px 0 rgba(43,35,64,.08);padding:8px max(1.2vw,10px) 10px}
+#dock .card{border:0;box-shadow:none;padding:0;margin:0;background:transparent}
+#dock .card>h2,#dock .card>p.tiny{display:none}
+#dock .dockbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+#dock .dockbar .row{margin:0;flex-wrap:nowrap;gap:6px}
+#dock .dockbar .btn{min-height:44px;padding:4px 10px;font-size:13px}
+#dock .dockbar .btn .e{font-size:18px}
+#dock #playBtn{background:var(--sun);font-size:15px;min-width:92px}
+#dock .dockbar .speed{margin:0;min-width:200px;flex:0 1 240px}
+#dock .dockbar #movieBtn{width:auto;margin:0}
+#dock .finfo{font-weight:900;font-size:14px;white-space:nowrap;background:#fff;border:3px solid var(--ink);border-radius:12px;padding:6px 10px}
+#dock .dsize{display:flex;gap:4px;margin-left:auto}
+#dock .dsize button{border:3px solid var(--ink);background:#fff;border-radius:10px;font:inherit;font-weight:900;font-size:13px;width:34px;height:34px;cursor:pointer}
+#dock .dsize button.on{background:var(--grape);color:#fff;border-color:var(--grape)}
+#dock .frames{min-height:0;max-height:42vh;overflow:auto;padding:2px 2px 6px}
+body.studio .frame{width:var(--fw);height:calc(var(--fw)*.62)}
+body.studio .scell,body.studio .frame,body.studio .tlab{box-sizing:border-box}
+body.studio .scell{width:var(--fw)}
+body.studio .tlab{height:calc(var(--fw)*.62);width:52px}
+body.studio .trow.scn .tlab{height:22px}
+.scell.rul{background:transparent!important;color:var(--ink);opacity:1;font-size:11px;padding:0 3px;border-left:2px solid rgba(43,35,64,.25);border-radius:0}
+.scell.rul.sec{border-left-color:var(--ink);font-weight:900}
+.scell.cur{box-shadow:0 0 0 3px var(--tomato) inset}
+.scell.rul.cur{background:var(--tomato)!important;color:#fff}
+@media(max-width:1250px){body.studio main.kit{grid-template-columns:96px minmax(0,1fr) 340px}body.studio main.kit #tree{grid-column:2/-1;order:3}body.studio main{grid-template-columns:96px minmax(0,1fr) 340px}}
+@media(max-width:900px){
+  body.studio main,body.studio main.kit,body.studio main.kit.nolib{grid-template-columns:minmax(0,1fr)}
+  body.studio #rail{flex-direction:row;position:sticky;top:0;z-index:25;max-height:none;overflow-x:auto;background:var(--paper,#FFF8EC);padding:6px 2px}
+  body.studio #rail .steps{flex-direction:row}
+  body.studio #rail .pill,body.studio #rail .rbtn{width:76px;min-height:62px;flex:0 0 auto}
+  body.studio #rail hr{display:none}
+  body.studio #stagewrap{max-width:100%;position:relative;top:0}
+  body.studio #side,body.studio #tree{max-height:none}
+  body.studio.hasdock #dock{position:sticky}
+  body.studio #rail .steps{flex:0 0 auto}
+  #dock .dockbar{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
+  #dock .dockbar>*{flex:0 0 auto}
+  #dock .dockbar .speed{min-width:170px}
+  #dock .dsize{margin-left:0}
+}
 </style>
 </head>
 <body>
@@ -222,6 +285,7 @@ main.port #stagewrap{max-width:min(100%,calc((100vh - 110px)*9/16));margin-inlin
   </nav>
 </header>
 <main id="main">
+  <nav id="rail" aria-label="Sections"></nav>
   <aside id="tree" class="card hidden" aria-label="Puppet folders">
     <h2>🗂️ Puppet folders <button class="mini" id="libHide" title="Hide the library to make the stage bigger">◀ Hide</button></h2>
     <div class="row" style="margin-bottom:8px">
@@ -551,6 +615,7 @@ main.port #stagewrap{max-width:min(100%,calc((100vh - 110px)*9/16));margin-inlin
   </div>
 </div>
 </main>
+<section id="dock" aria-label="Timeline"></section>
 <div id="cutModal" class="cutm hidden" role="dialog" aria-modal="true" aria-label="Cut out the background">
   <div class="cutbox card">
     <h2>✂️ Cut out the background</h2>
@@ -1067,7 +1132,7 @@ function selectFrame(i){const fr=S.keys[i];if(!fr)return;if(S.play)stopPlay();S.
   if(fr.sw)KSLOTS.forEach(x=>{if(fr.sw[x.k]!=null)K.st[x.k].act=fr.sw[x.k]});renderTree();renderKeys();syncUI()}
 function onEdit(thumbNow){if(S.step!==4||S.play||S.fi<0||!S.keys[S.fi])return;const fr=S.keys[S.fi];fr.pose=clonePose(S.pose);fr.sw=snapSw();fr.face=S.face;fr.chatter=S.chatter;fr.vis=null;if(thumbNow)S.thumbFor=S.fi}
 function renderKeys(){
-  const el=$('frames');const many=!!(CH&&(CH.list.length>1||(S.vfx&&S.vfx.length)||S.bgs.length>1));el.classList.toggle('multi',many);if(many){renderRows(el);return}
+  const el=$('frames');const many=!!(CH&&(document.body.classList.contains('hasdock')||CH.list.length>1||(S.vfx&&S.vfx.length)||S.bgs.length>1));finfoUpd();el.classList.toggle('multi',many);if(many){renderRows(el);return}
   if(!S.keys.length){el.innerHTML='<span class="empty">No frames yet. Tap ➕ Frame, then move your buddy.</span>';return}
   el.innerHTML=S.keys.map((k,i)=>`<div class="frame${i===S.fi?' cur':''}" data-i="${i}">${k.img?`<img alt="" src="${k.img}">`:''}<span class="n">${i+1}</span></div>`).join('');
   const c=el.querySelector('.cur');if(c)el.scrollLeft=c.offsetLeft-el.clientWidth/2+40;
@@ -1125,9 +1190,10 @@ function goStep(n){
   const tree=kit&&n>=2;$('tree').classList.toggle('hidden',!tree);$('main').classList.toggle('kit',tree);
   $('kitPlay').classList.toggle('hidden',!kit);$('coverRow').classList.toggle('hidden',kit);
   const lab={2:kit?'2 · Parts 🧩':'2 · Dots 🦴',3:kit?'3 · Skeleton 🦴':'3 · Cut ✂️',4:'4 · Animate 🎬',5:'5 · Lights 💡',6:'6 · Camera 🎥',7:'7 · VFX ✨',8:'8 · Props 🎒'};
-  document.querySelectorAll('.pill').forEach(p=>{const k=+p.dataset.step;if(lab[k])p.textContent=lab[k];p.classList.toggle('on',k===n);p.disabled=k>1&&!S.src&&!kit||k>4&&!kit;p.classList.toggle('hidden',false)});
+  document.querySelectorAll('.pill').forEach(p=>{const k=+p.dataset.step;if(lab[k])p.innerHTML=pillHTML(lab[k]);p.classList.toggle('on',k===n);p.disabled=k>1&&!S.src&&!kit||k>4&&!kit;p.classList.toggle('hidden',false)});
   if(n===4)renderKeys();
   if(kit){renderTree();updateSel();renderAnat();if(n===4){renderKitPlay();renderPickers();renderScenes();renderTV();renderHV();renderM3()}}$('sceneCard').classList.toggle('hidden',!(kit&&n===4));
+  {const kit2=S.mode==='kit';document.body.classList.toggle('hasdock',kit2&&n>=4);if(kit2&&n!==S._lastStep){if(n>=4)setLib(false);else if(n===2||n===3)setLib(true)}S._lastStep=n;if(n>=4)renderKeys();syncRail();}
   if(CH){renderChars();if(n===4)renderBgScenes();if(n>=5)renderFX();if(n===7)renderVFX();if(n===8)renderProps()}syncUI();
 }
 function buildKitRig(){
@@ -2838,6 +2904,29 @@ $('dpSlot').onchange=async e=>{const k=e.target.value;e.target.value='';if(!k)re
   if(!o.manual){}kitChanged();autoSave(true);toast(`🧩 Your drawing is now the ${KS[k].n.toLowerCase()}. Close the pad to see it`)};
 addEventListener('resize',()=>{if(!$('drawPad').classList.contains('hidden'))dpFit()});
 
+
+/* ===== V9 studio layout wiring ===== */
+function pillHTML(t){const m=String(t).match(/^(\d+)\s*·\s*(.+?)\s+(\S+)$/u);return m?`<span class="ri">${m[3]}</span><span>${m[2]}</span><span class="rn">${m[1]}</span>`:`<span class="ri">${t.split(' ')[0]}</span><span>${t.split(' ').slice(1).join(' ')}</span>`}
+(function studio(){
+  document.body.classList.add('studio');const rail=$('rail'),nav=document.querySelector('header nav.steps');
+  nav.querySelectorAll('.pill').forEach(p=>p.innerHTML=pillHTML(p.textContent.trim()));rail.appendChild(nav);
+  rail.insertAdjacentHTML('beforeend','<hr><button class="rbtn" id="railLib" title="Show or hide the puppet folders"><span class="ri">🗂️</span><span>Folders</span></button>');
+  $('railLib').onclick=()=>{const show=$('main').classList.contains('nolib');setLib(show);syncRail()};
+  // timeline dock: the movie controls and the frames
+  const card=$('frames').closest('.card'),dock=$('dock');dock.appendChild(card);
+  const bar=document.createElement('div');bar.className='dockbar';const first=card.querySelector('.row');bar.appendChild(first);
+  bar.appendChild(card.querySelector('.fctl'));bar.insertAdjacentHTML('beforeend','<span class="finfo" id="finfo">Frame –</span>');bar.appendChild(card.querySelector('.speed'));bar.appendChild($('movieBtn'));
+  bar.insertAdjacentHTML('beforeend','<div class="dsize" role="group" aria-label="Timeline size"><button data-z="56" title="Small frames">S</button><button data-z="84" title="Medium frames">M</button><button data-z="124" title="Big frames">L</button></div>');
+  card.insertBefore(bar,$('frames'));
+  const setZ=z=>{document.body.style.setProperty('--fw',z+'px');bar.querySelectorAll('[data-z]').forEach(b=>b.classList.toggle('on',+b.dataset.z===z));try{localStorage.setItem('wb_fw',z)}catch(e){}};
+  bar.querySelector('.dsize').onclick=e=>{const b=e.target.closest('[data-z]');if(b){setZ(+b.dataset.z);renderKeys()}};
+  let z=84;try{z=+localStorage.getItem('wb_fw')||(innerWidth<900?56:84)}catch(e){}setZ(z);
+  // keep the stage and panels sized around the dock and header
+  const hdr=document.querySelector('header'),ro=new ResizeObserver(()=>{document.body.style.setProperty('--dockH',(document.body.classList.contains('hasdock')?dock.offsetHeight:0)+'px');document.body.style.setProperty('--hdrH',hdr.offsetHeight+'px')});ro.observe(dock);ro.observe(hdr);
+})();
+function syncRail(){const r=$('railLib');if(r){const kit=$('main').classList.contains('kit');r.classList.toggle('hidden',!kit);r.classList.toggle('on',kit&&!$('main').classList.contains('nolib'))}}
+function finfoUpd(){const e=$('finfo');if(!e)return;const N=Math.max(chN(),S.keys.length),f=Math.max(0,S.fi);e.textContent=S.keys.length?`Frame ${f+1} / ${N} · ${(f/S.fps).toFixed(1)} s`:'No frames yet'}
+
 /* ================= V7: several characters on one stage, scenes with their own backgrounds =================
    Each character keeps its own kit (K, KSLOTS, KS) and its own frames/pose (fields in CHF). The one being edited
    lives in the usual globals; the others are swapped in just to draw them. */
@@ -2900,7 +2989,8 @@ $('chBack').onclick=()=>{chA().z=Math.min(...CH.list.map(c=>c.z||0))-1;toast('�
 const SCOL=['#9B5DE5','#00BBF9','#F15BB5','#00C49A','#FF8C42','#5B7CFA'];
 function renderRows(el){const N=Math.max(1,chN());
   const scn=S.bgs.map((b,k)=>({...b,k})),cells=[];for(let g=0;g<N;g++){let k=0;scn.forEach(b=>{if(b.at<=g)k=b.k});const start=scn.some(b=>b.at===g);cells.push(`<div class="scell${start?'':' cont'}" data-g="${g}" style="background:${SCOL[k%SCOL.length]}">${start?'🖼️ Scene '+(k+1):''}</div>`)}
-  let h=`<div class="trow scn"><span class="tlab" title="Scenes">🎬</span>${cells.join('')}</div>`;
+  const fi=Math.max(0,S.fi),rul=[];for(let g=0;g<N;g++){const sec=g%S.fps===0;rul.push(`<div class="scell rul${sec?' sec':''}${g===fi?' cur':''}" data-g="${g}">${sec?(g/S.fps)+'s':g%5===4?g+1:''}</div>`)}
+  let h=`<div class="trow scn"><span class="tlab" title="Time">⏱️</span>${rul.join('')}</div><div class="trow scn"><span class="tlab" title="Scenes">🎬</span>${cells.join('')}</div>`;
   if(S.vfx&&S.vfx.length){const vc=[];for(let g=0;g<N;g++){const es=S.vfx.filter(e=>g>=e.at&&g<e.at+e.len),st=es.find(e=>e.at===g);vc.push(`<div class="scell${st?'':' cont'}" data-g="${g}" style="background:${es.length?'#F15BB5':'transparent'}">${st?VFXDEF[st.type].e+' '+esc(VFXDEF[st.type].n):''}</div>`)}h+=`<div class="trow scn"><span class="tlab" title="Effects">✨</span>${vc.join('')}</div>`}
   CH.list.forEach((c,ci)=>{const ks=ci===CH.cur?S.keys:c.s.keys||[],on=ci===CH.cur;
     h+=`<div class="trow${on?' on':''}"><button class="tlab" data-c="${ci}" title="${esc(c.name)}">${esc(c.emo)}</button>${ks.length?ks.map((k,i)=>`<div class="frame${on&&i===S.fi?' cur':''}" data-c="${ci}" data-i="${i}">${k.img?`<img alt="" src="${k.img}">`:''}<span class="n">${i+1}</span></div>`).join(''):`<span class="empty">${esc(c.name)}: no frames yet</span>`}</div>`});

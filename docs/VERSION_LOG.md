@@ -298,3 +298,10 @@ Built from Version 6 (V6 stays frozen in v6_2026-11-27/, last live V6 = 17958080
 - Cross-origin isolation is on, so AI models can use several CPU cores.
 - Tested on the live site: demo puppet, animate, draw + doodle AI, reload restores the project, no errors.
 - The old Claude page (Version 8) stays as a demo; new work happens here.
+
+## Version 8 — layout test (branch `layout`, 28 Nov 2026)
+- New studio layout: section buttons in a rail on the left, bigger stage in the middle, settings on the right.
+- Timeline dock fixed at the bottom from step 4: play controls, frame counter (frame / total / seconds), speed, save movie, and S/M/L frame sizes.
+- Time ruler above the rows (seconds marked), current frame highlighted.
+- Folders open by themselves for Parts and Skeleton, hide during animation (🗂️ Folders button brings them back).
+- Phone: rail becomes a sliding row on top; dock controls scroll sideways.
