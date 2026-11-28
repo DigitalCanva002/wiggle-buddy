@@ -1,6 +1,7 @@
 # Wiggle Buddy — ideas list (discuss after the GitHub/Vercel setup)
 
-1. Move to a real web app: GitHub + free Vercel hosting, code split into files, models loaded from Hugging Face. (setup in progress)
+1. ✅ Moved to a real web app (28 Nov): GitHub DigitalCanva002/wiggle-buddy + Vercel https://wiggle-buddy.vercel.app. Splitting the code into files can happen during the layout rework.
+   - ✅ Kaggle account ready, phone verified, free GPU tested (2 × Tesla T4, 15 GB each).
 2. Train our own small models on free Kaggle GPU, run them in the browser:
    a. Auto-split a character picture into puppet parts + joints (first)
    b. Better cartoon skeleton finder (Meta Amateur Drawings dataset)
