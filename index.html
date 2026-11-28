@@ -330,6 +330,9 @@ body.mob.hasdock main:not(.port) ~ #dock{position:sticky;bottom:var(--railH);mar
 body.mob main:not(.port) ~ #dock .frames{max-height:38vh}
 body.mob main:not(.port) ~ #sideTab{bottom:calc(var(--railH) + 10px)}
 
+.sidegrp{width:100%;margin-top:6px;border:2px dashed #E0CFAE;border-radius:14px;padding:6px}.sideh{font-weight:900;font-size:14px;margin:0 0 4px}.sideh small{font-weight:700;opacity:.6}
+#chipsBody .chip .lb{white-space:normal;text-align:center;line-height:1.1}
+.sidegrp .row{display:grid;grid-template-columns:1fr 1fr;gap:6px}.sidegrp .chip{flex-direction:row;justify-content:flex-start;min-height:46px;min-width:0;padding:4px 8px;gap:6px}.sidegrp .chip .e{font-size:20px}.sidegrp .chip .lb{text-align:left;font-size:12px}
 </style>
 </head>
 <body>
@@ -893,19 +896,19 @@ async function aiJoints(quiet){
 
 /* ---------- parts: slicing the drawing ---------- */
 const PARTS=[null,
- {k:'body',e:'👕',n:'Body',bone:'spine',col:'#52C77A',z:3},
- {k:'head',e:'🙂',n:'Head',bone:'head',col:'#FF8C69',z:6},
- {k:'hair',e:'💇',n:'Hair',bone:'head',col:'#9B5DE5',z:7,rigid:1},
- {k:'eyes',e:'👀',n:'Eyes',bone:'head',col:'#1E6BFF',z:8,rigid:1},
- {k:'mouth',e:'👄',n:'Mouth',bone:'head',col:'#FF2E63',z:8,rigid:1},
- {k:'uarmL',e:'💪',n:'Arm',bone:'uarmL',col:'#FFC93C',z:4,side:'L'},
- {k:'larmL',e:'✋',n:'Hand',bone:'larmL',col:'#FF8A00',z:5,side:'L'},
- {k:'uarmR',e:'💪',n:'Arm',bone:'uarmR',col:'#FFC93C',z:4,side:'R'},
- {k:'larmR',e:'✋',n:'Hand',bone:'larmR',col:'#FF8A00',z:5,side:'R'},
- {k:'ulegL',e:'🦵',n:'Leg',bone:'ulegL',col:'#4CC9F0',z:1,side:'L'},
- {k:'llegL',e:'🦶',n:'Foot',bone:'llegL',col:'#3A5BFF',z:2,side:'L'},
- {k:'ulegR',e:'🦵',n:'Leg',bone:'ulegR',col:'#4CC9F0',z:1,side:'R'},
- {k:'llegR',e:'🦶',n:'Foot',bone:'llegR',col:'#3A5BFF',z:2,side:'R'}];
+ {k:'body',e:'👕',n:'Body',t:'Body',bone:'spine',col:'#52C77A',z:3},
+ {k:'head',e:'🙂',n:'Head',t:'Head',bone:'head',col:'#FF8C69',z:6},
+ {k:'hair',e:'💇',n:'Hair',t:'Hair',bone:'head',col:'#9B5DE5',z:7,rigid:1},
+ {k:'eyes',e:'👀',n:'Eyes',t:'',bone:'head',col:'#1E6BFF',z:8,rigid:1},
+ {k:'mouth',e:'👄',n:'Mouth',t:'',bone:'head',col:'#FF2E63',z:8,rigid:1},
+ {k:'uarmL',e:'💪',n:'Upper arm',t:'Upper arm',bone:'uarmL',col:'#FFC93C',z:4,side:'L'},
+ {k:'larmL',e:'✋',n:'Lower arm + hand',t:'Lower arm',bone:'larmL',col:'#FF8A00',z:5,side:'L'},
+ {k:'uarmR',e:'💪',n:'Upper arm',t:'Upper arm',bone:'uarmR',col:'#FFC93C',z:4,side:'R'},
+ {k:'larmR',e:'✋',n:'Lower arm + hand',t:'Lower arm',bone:'larmR',col:'#FF8A00',z:5,side:'R'},
+ {k:'ulegL',e:'🦵',n:'Thigh',t:'Thigh',bone:'ulegL',col:'#4CC9F0',z:1,side:'L'},
+ {k:'llegL',e:'🦶',n:'Lower leg + foot',t:'Lower leg',bone:'llegL',col:'#3A5BFF',z:2,side:'L'},
+ {k:'ulegR',e:'🦵',n:'Thigh',t:'Thigh',bone:'ulegR',col:'#4CC9F0',z:1,side:'R'},
+ {k:'llegR',e:'🦶',n:'Lower leg + foot',t:'Lower leg',bone:'llegR',col:'#3A5BFF',z:2,side:'R'}];
 const PK={};PARTS.forEach((p,i)=>{if(p){PK[p.k]=i;p.rgb=[1,3,5].map(o=>parseInt(p.col.slice(o,o+2),16))}});
 const BONE2PART={spine:'body',clavL:'body',clavR:'body',pelvL:'body',pelvR:'body',head:'head'};
 const JOINTDEF=[['neck','body','head'],['shoulderL','body','uarmL'],['shoulderR','body','uarmR'],['elbowL','uarmL','larmL'],['elbowR','uarmR','larmR'],['hipL','body','ulegL'],['hipR','body','ulegR'],['kneeL','ulegL','llegL'],['kneeR','ulegR','llegR']];
@@ -1019,8 +1022,15 @@ function buildOverlay(){
   const g=c.getContext('2d'),id=g.createImageData(w,h),o=id.data;S.counts=new Array(PARTS.length).fill(0);
   for(let i=0;i<N;i++){const p=part[i];if(!p)continue;S.counts[p]++;const r=PARTS[p].rgb,k=i*4;o[k]=r[0];o[k+1]=r[1];o[k+2]=r[2];o[k+3]=p===S.cur?185:100;
     const x=i%w;if((x<w-1&&part[i+1]&&part[i+1]!==p)||(i+w<N&&part[i+w]&&part[i+w]!==p)){o[k]=o[k+1]=o[k+2]=255;o[k+3]=255}}
-  g.putImageData(id,0,0);renderChips();
+  g.putImageData(id,0,0);
+  const cx=new Float64Array(PARTS.length),cy=new Float64Array(PARTS.length);for(let i=0;i<N;i++){const p=part[i];if(p){cx[p]+=i%w;cy[p]+=i/w|0}}
+  S.ctr=PARTS.map((P,p)=>P&&S.counts[p]>30?[cx[p]/S.counts[p],cy[p]/S.counts[p]]:null);renderChips();
 }
+function drawCutLabels(){if(!S.ctr)return;ctx.save();ctx.font='800 12px "Baloo 2",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  for(let p=1;p<PARTS.length;p++){const P=PARTS[p],c=S.ctr[p];if(!c||!P.t)continue;const sel=S.cur===p,txt=P.t+(P.side?(P.side===S.sideL?' ⬅':' ➡'):'');
+    const x=S.ox+c[0],y=S.oy+c[1],tw=ctx.measureText(txt).width+12;ctx.globalAlpha=sel?1:.88;ctx.fillStyle=sel?'#2B2340':'#fff';ctx.strokeStyle=P.col;ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.roundRect?ctx.roundRect(x-tw/2,y-9,tw,18,9):ctx.rect(x-tw/2,y-9,tw,18);ctx.fill();ctx.stroke();ctx.fillStyle=sel?'#fff':'#2B2340';ctx.fillText(txt,x,y+1)}
+  ctx.restore()}
 function buildLayers(){
   const {w,h,part,srcData:d}=S,N=w*h,H=PK.head,L=[];
   let R=0,G=0,B=0,n=0;for(let i=0;i<N;i++)if(part[i]===H&&lum(d,i*4)>110){R+=d[i*4];G+=d[i*4+1];B+=d[i*4+2];n++}
@@ -1057,11 +1067,13 @@ function paint(x0,y0,x1,y1){
 }
 function pushUndo(){S.undo.push(S.part.slice());if(S.undo.length>20)S.undo.shift()}
 function renderChips(){
-  const arrow=sd=>sd===S.sideR?' →':' ←';
-  const chip=k=>{const i=PK[k],p=PARTS[i];return`<button class="btn chip${S.cur===i?' on':''}${S.counts&&!S.counts[i]?' dim':''}" data-p="${i}"><span class="e">${p.e}</span><span class="lb"><i class="sw" style="background:${p.col}"></i>${p.n}${p.side?arrow(p.side):''}</span></button>`};
+  const sideWord=sd=>sd===S.sideL?'⬅️ left':'right ➡️';
+  const chip=k=>{const i=PK[k],p=PARTS[i];return`<button class="btn chip${S.cur===i?' on':''}${S.counts&&!S.counts[i]?' dim':''}" data-p="${i}" title="${p.n}${p.side?' ('+sideWord(p.side)+' side as you see it)':''}"><span class="e">${p.e}</span><span class="lb"><i class="sw" style="background:${p.col}"></i>${p.n}</span></button>`};
   const L=S.sideL,R=S.sideR;
-  $('chipsFace').innerHTML=['hair','eyes','mouth','head'].map(chip).join('');
-  $('chipsBody').innerHTML=['body','uarm'+L,'larm'+L,'uarm'+R,'larm'+R,'uleg'+L,'lleg'+L,'uleg'+R,'lleg'+R].map(chip).join('');
+  $('chipsFace').innerHTML=['head','hair','eyes','mouth'].map(chip).join('');
+  $('chipsBody').innerHTML=chip('body')+
+    `<div class="sidegrp"><div class="sideh">⬅️ Left side <small>(as you see it)</small></div><div class="row">${['uarm'+L,'larm'+L,'uleg'+L,'lleg'+L].map(chip).join('')}</div></div>`+
+    `<div class="sidegrp"><div class="sideh">Right side ➡️ <small>(as you see it)</small></div><div class="row">${['uarm'+R,'larm'+R,'uleg'+R,'lleg'+R].map(chip).join('')}</div></div>`;
 }
 
 /* ---------- rig: one bendy mesh per piece, smooth at the joints ---------- */
@@ -1287,7 +1299,7 @@ function draw(now){
       PARTS.map((p,i)=>i).filter(i=>i&&L[i]).sort((a,c)=>PARTS[a].z-PARTS[c].z).forEach(i=>{
         const o=PARTS[i].rigid?[ho[0]+off(L[i],hd)[0]*.7,ho[1]+off(L[i],hd)[1]*.7-amp*.25]:i===PK.head?ho:off(L[i],b);
         ctx.drawImage(L[i].c,S.ox+o[0],S.oy+o[1])})}
-    else{ctx.drawImage(S.src,S.ox,S.oy);ctx.drawImage(S.ovl,S.ox,S.oy)}
+    else{ctx.drawImage(S.src,S.ox,S.oy);ctx.drawImage(S.ovl,S.ox,S.oy);if(S.cutLabels!==false)drawCutLabels()}
     if(S.hover&&S.tool==='brush'&&!S.pop){ctx.strokeStyle='#2B2340';ctx.lineWidth=2.5;ctx.setLineDash([6,5]);ctx.beginPath();ctx.arc(S.hover[0],S.hover[1],S.brush,0,2*PI);ctx.stroke();ctx.setLineDash([])}}
   else{
     if(S.thumbFor!=null){S.thumbQ.push(S.thumbFor);S.thumbFor=null}
