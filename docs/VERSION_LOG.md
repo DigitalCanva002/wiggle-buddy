@@ -309,3 +309,9 @@ Built from Version 6 (V6 stays frozen in v6_2026-11-27/, last live V6 = 17958080
 - Folders float too (📌 Pin to keep them docked). Section buttons can shrink to icons (◀ Smaller). Timeline folds to one row (▾).
 - Short screens: smaller section buttons, timeline buttons on one sliding row.
 - Phone and upright tablet: app layout. Stage on top, timeline right under it, section buttons as a tab bar at the bottom, options and folders slide up as a bottom sheet (✕ Hide or tap the stage to close). Tablets get bigger frame pictures.
+- Rigging and cutting rebuilt:
+  - AI dots: RTMPose-s pose model (lib/pose_s.onnx, 22 MB, Apache-2.0, trained with cartoons) places the joints for a full picture. Weak points keep the old guess. Also used by "🤖 AI places joints" and "📏 learn body" in the parts flow (these only worked inside the old Claude page before).
+  - AI cut-out: ISNet anime-seg 8-bit (lib/animeseg_int8.onnx, 44 MB, Apache-2.0) removes busy backgrounds and watermarks, for full pictures and part pictures. Falls back to the small U²-Netp.
+  - Cutting: thick dark areas (black trousers, dark hair) are no longer treated as outlines; straight cuts at elbows and knees; shoulder cut follows the arm's width; arms across the face don't take the face; stray bits are cleaned up.
+  - Moving: arms, legs and head move as solid pieces with round joint caps, so bends stay closed and nothing is left behind.
+  - Fixed: pictures with a lot of empty space made the buddy tiny.

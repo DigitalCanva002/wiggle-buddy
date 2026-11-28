@@ -805,13 +805,17 @@ function removeBg(id){
   return true;
 }
 function processImage(){
-  const im=S.srcOrig,s=Math.min(LW*.56/im.width,CHARH*.94/im.height);
-  const w=Math.max(8,Math.round(im.width*s)),h=Math.max(8,Math.round(im.height*s));
-  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);
-  const id=x.getImageData(0,0,w,h);
-  if($('cutBg').checked)removeBg(id);
-  let x0=w,y0=h,x1=-1,y1=-1;
-  for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++)if(id.data[(y*w+xx)*4+3]>24){if(xx<x0)x0=xx;if(xx>x1)x1=xx;if(y<y0)y0=y;if(y>y1)y1=y}
+  const im=S.srcOrig,IW=im.naturalWidth||im.width,IH=im.naturalHeight||im.height;
+  // pass 1 finds the character; pass 2 redraws just that area big, so empty space around it doesn't shrink the buddy
+  let sx=0,sy=0,sw=IW,sh=IH,c,x,id,w,h,x0,y0,x1,y1;
+  for(let pass=0;pass<2;pass++){
+    const s=Math.min(LW*.56/sw,CHARH*.94/sh);w=Math.max(8,Math.round(sw*s));h=Math.max(8,Math.round(sh*s));
+    c=document.createElement('canvas');c.width=w;c.height=h;x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,sx,sy,sw,sh,0,0,w,h);
+    id=x.getImageData(0,0,w,h);if($('cutBg').checked&&!S.preCut)removeBg(id);
+    x0=w;y0=h;x1=-1;y1=-1;
+    for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++)if(id.data[(y*w+xx)*4+3]>24){if(xx<x0)x0=xx;if(xx>x1)x1=xx;if(y<y0)y0=y;if(y>y1)y1=y}
+    if(x1<0||pass||(x1-x0+1)*(y1-y0+1)>w*h*.6)break;
+    const m=.04,bw=(x1-x0+1)/s,bh=(y1-y0+1)/s;sx=Math.max(0,sx+x0/s-bw*m);sy=Math.max(0,sy+y0/s-bh*m);sw=Math.min(IW-sx,bw*(1+2*m));sh=Math.min(IH-sy,bh*(1+2*m))}
   if(x1<0){x0=0;y0=0;x1=w-1;y1=h-1}
   x0=Math.max(0,x0-4);y0=Math.max(0,y0-4);x1=Math.min(w-1,x1+4);y1=Math.min(h-1,y1+4);
   x.putImageData(id,0,0);
@@ -819,7 +823,7 @@ function processImage(){
   const ox=out.getContext('2d',{willReadFrequently:true});ox.drawImage(c,x0,y0,cw,ch,0,0,cw,ch);
   const od=ox.getImageData(0,0,cw,ch).data,al=new Uint8Array(cw*ch);for(let i=0;i<cw*ch;i++)al[i]=od[i*4+3];
   Object.assign(S,{src:out,alpha:al,srcData:od,w:cw,h:ch,ox:Math.round((LW-cw)/2),oy:Math.round(GROUND-ch)});
-  guessJoints();
+  guessJoints();aiJoints();
 }
 function guessJoints(){
   const {w,h,alpha:a}=S,op=(x,y)=>a[y*w+x]>40;
@@ -845,6 +849,47 @@ function guessJoints(){
   for(const k in J)J[k]=[J[k][0]+S.ox,J[k][1]+S.oy];
   S.joints=J;S.jver++;
 }
+
+/* ---------- AI dots: RTMPose-s (body7, trained with cartoons and drawings) finds the joints ---------- */
+const POSE={sess:null,busy:false};
+async function poseSess(){if(POSE.sess)return POSE.sess;if(!window.ort){await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='lib/ort/ort.wasm.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})}
+  ort.env.wasm.wasmPaths=new URL('lib/ort/',location.href).href;
+  const b=await (await fetch('lib/pose_s.onnx')).arrayBuffer();return POSE.sess=await ort.InferenceSession.create(new Uint8Array(b),{executionProviders:['wasm']})}
+// run the model on any picture with see-through background; returns 17 COCO points [x,y,conf] in that picture's pixels
+async function poseRun(src,w,h,al){
+  let x0=w,y0=h,x1=-1,y1=-1;for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(al[y*w+x]>40){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+  if(x1<0)return null;
+  const cx=(x0+x1)/2,cy=(y0+y1)/2;let bw=(x1-x0+1)*1.25,bh=(y1-y0+1)*1.25;if(bw/bh>192/256)bh=bw*256/192;else bw=bh*192/256;
+  const c=document.createElement('canvas');c.width=192;c.height=256;const g=c.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';g.fillRect(0,0,192,256);
+  g.drawImage(src,cx-bw/2,cy-bh/2,bw,bh,0,0,192,256);const d=g.getImageData(0,0,192,256).data,N=192*256,t=new Float32Array(3*N);
+  const M=[123.675,116.28,103.53],SD=[58.395,57.12,57.375];for(let i=0;i<N;i++)for(let k=0;k<3;k++)t[k*N+i]=(d[i*4+k]-M[k])/SD[k];
+  const ss=await poseSess(),o=await ss.run({[ss.inputNames[0]]:new ort.Tensor('float32',t,[1,3,256,192])}),ox=o[ss.outputNames[0]].data,oy=o[ss.outputNames[1]].data;
+  const P=[];for(let k=0;k<17;k++){let bx=0,vx=-1e9,by=0,vy=-1e9;for(let i=0;i<384;i++){const v=ox[k*384+i];if(v>vx){vx=v;bx=i}}for(let i=0;i<512;i++){const v=oy[k*512+i];if(v>vy){vy=v;by=i}}
+    P.push([cx-bw/2+bx/2/192*bw,cy-bh/2+by/2/256*bh,Math.min(vx,vy)])}
+  return P}
+// turn the 17 points into Wiggle Buddy dots (L/R = the side you see on the screen) and keep each dot on the drawing
+function poseToJoints(P,w,h,al,old){
+  const op=(x,y)=>{x=Math.round(x);y=Math.round(y);return x>=0&&y>=0&&x<w&&y<h&&al[y*w+x]>40};
+  const snap=(p,rad=30)=>{if(op(p[0],p[1]))return p;let best=null,bd=1e9;for(let dy=-rad;dy<=rad;dy+=2)for(let dx=-rad;dx<=rad;dx+=2){const q=dx*dx+dy*dy;if(q<bd&&op(p[0]+dx,p[1]+dy)){bd=q;best=[p[0]+dx,p[1]+dy]}}return best||p};
+  const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2],ext=(a,b,f)=>[b[0]+(b[0]-a[0])*f,b[1]+(b[1]-a[1])*f];
+  const flip=P[5][0]>P[6][0];const L=(l,r)=>flip?P[r]:P[l],R=(l,r)=>flip?P[l]:P[r];// COCO "left" is the character's left
+  const ok=i=>P[i][2]>.25,o=k=>[old[k][0]-S.ox,old[k][1]-S.oy];
+  const sL=L(5,6),sR=R(5,6),hL=L(11,12),hR=R(11,12);
+  const neck=mid(sL,sR),hip=mid(hL,hR),earM=mid(P[3],P[4]),eyeM=mid(P[1],P[2]);
+  let head=mid(earM,eyeM);const up=[head[0]-neck[0],head[1]-neck[1]];head=[head[0]+up[0]*.15,head[1]+up[1]*.15];
+  const J={hip,neck,head,shoulderL:sL,shoulderR:sR,elbowL:L(7,8),elbowR:R(7,8),handL:ext(L(7,8),L(9,10),.35),handR:ext(R(7,8),R(9,10),.35),
+    hipL:mid(mid(hL,hip),hL),hipR:mid(mid(hR,hip),hR),kneeL:L(13,14),kneeR:R(13,14),footL:ext(L(13,14),L(15,16),.2),footR:ext(R(13,14),R(15,16),.2)};
+  // weak points: keep the old guess for that dot
+  const src={hip:[11,12],neck:[5,6],head:[0,1,2,3,4],shoulderL:[5,6],shoulderR:[5,6],elbowL:[7,8],elbowR:[7,8],handL:[9,10],handR:[9,10],hipL:[11,12],hipR:[11,12],kneeL:[13,14],kneeR:[13,14],footL:[15,16],footR:[15,16]};
+  let weak=0;for(const k in J){if(!src[k].some(ok)){J[k]=o(k);weak++}else J[k]=snap(J[k])}
+  for(const k in J)J[k]=[J[k][0]+S.ox,J[k][1]+S.oy];return {J,weak}}
+async function aiJoints(quiet){
+  if(S.mode!=='draw'||!S.src)return false;if(POSE.busy){POSE.again=true;return false}POSE.busy=true;const my=S.src;
+  try{if(!quiet)toast('🤖 Finding the joints…');const P=await poseRun(S.src,S.w,S.h,S.alpha);if(!P||S.src!==my)return false;
+    const avg=P.reduce((a,p)=>a+p[2],0)/17;if(avg<.3){if(!quiet)toast('🤔 The AI was not sure. Drag the dots to fix them.');return false}
+    const {J,weak}=poseToJoints(P,S.w,S.h,S.alpha,S.joints);S.joints=J;S.jver++;S.part=null;
+    toast(weak>4?'🤖 Some dots placed by AI. Check the rest.':'🤖 Dots placed by AI. Drag any that look wrong.');return true}
+  catch(e){console.warn('pose',e);return false}finally{POSE.busy=false;if(POSE.again){POSE.again=false;setTimeout(()=>aiJoints(true),0)}}}
 
 /* ---------- parts: slicing the drawing ---------- */
 const PARTS=[null,
@@ -872,15 +917,18 @@ const nb4=(i,w,n)=>{const x=i%w;return[x>0?i-1:-1,x<w-1?i+1:-1,i>=w?i-w:-1,i+w<n
 function autoCut(){
   const {w,h,alpha}=S,N=w*h,J=S.joints,d=S.srcData,part=new Uint8Array(N);
   const BACK={head:1,uarmL:1,uarmR:1,ulegL:1,ulegR:1};
-  const ink=new Uint8Array(N);let nInk=0,nOp=0;for(let i=0;i<N;i++)if(alpha[i]>24){nOp++;if(lum(d,i*4)<85){ink[i]=1;nInk++}}
+  // "ink" = thin dark outlines only. Thick dark areas (black trousers, dark hair) are colour, not lines.
+  const ink=inkLines(w,h,alpha,d);let nInk=0,nOp=0;for(let i=0;i<N;i++)if(alpha[i]>24){nOp++;if(ink[i])nInk++}
   const lineArt=nInk>nOp*.6; // stick-figure drawings: no coloured areas to follow
-  const D=new Int32Array(N).fill(1e9),bk=[];
+  const D=new Int32Array(N).fill(1e9),bk=[];const headR=.85*dist(J.neck,J.head);
   const seedLine=(a,b,pk,t1=1,back=false)=>{const ax=a[0]-S.ox,ay=a[1]-S.oy,bx=b[0]-S.ox,by=b[1]-S.oy,n=Math.ceil(Math.hypot(bx-ax,by-ay))+1;let prev=-1,cnt=0;
     for(let s=0;s<=n;s++){const t=t1*(back?1-s/n:s/n),x=Math.round(ax+(bx-ax)*t),y=Math.round(ay+(by-ay)*t);if(x<0||y<0||x>=w||y>=h)continue;const i=y*w+x;
       if(alpha[i]<=24)continue;
+      if(pk!=='head'&&pk!=='body'&&Math.hypot(x+S.ox-J.head[0],y+S.oy-J.head[1])<headR)continue;// an arm drawn across the face doesn't steal the face
       if(back&&cnt>2&&(ink[i]&&!lineArt||(prev>=0&&((d[prev*4]-d[i*4])**2+(d[prev*4+1]-d[i*4+1])**2+(d[prev*4+2]-d[i*4+2])**2)>2500)))break;
       if((!ink[i]||lineArt)&&!part[i]){part[i]=PK[pk];D[i]=0;(bk[0]||(bk[0]=[])).push(i);prev=i;cnt++}}};
   seedLine(J.hip,J.neck,'body',.7);seedLine(J.hipL,J.hipR,'body');
+  {const hx=J.head[0]-S.ox,hy=J.head[1]-S.oy,rr=headR*.55;for(let y=Math.max(0,Math.floor(hy-rr));y<=Math.min(h-1,hy+rr);y++)for(let x=Math.max(0,Math.floor(hx-rr));x<=Math.min(w-1,hx+rr);x++){const i=y*w+x;if(alpha[i]<=24||part[i]||(x-hx)**2+(y-hy)**2>rr*rr||(ink[i]&&!lineArt))continue;part[i]=PK.head;D[i]=0;(bk[0]||(bk[0]=[])).push(i)}}
   for(const b of BONES){if(BONE2PART[b.n]==='body')continue;seedLine(J[b.a],J[b.b],BONE2PART[b.n]||b.n,1,!!BACK[b.n])}
   // phase 1: flood the coloured areas; pencil lines are walls, a sudden colour change is a steep hill
   for(let c=0;c<bk.length;c++){const B=bk[c];if(!B)continue;for(let k=0;k<B.length;k++){const i=B[k];if(D[i]!==c)continue;const a4=i*4;
@@ -891,9 +939,44 @@ function autoCut(){
   while(q.length){const nq=[];for(const i of q)for(const j of nb4(i,w,N))if(j>=0&&!part[j]&&alpha[j]>24){part[j]=part[i];nq.push(j)}q=nq}
   for(let i=0;i<N;i++){if(part[i]||alpha[i]<=24)continue;const x=i%w+S.ox,y=(i/w|0)+S.oy;let best=PK.body,bd=1e9;
     for(const b of BONES){const dd=segDist(x,y,J[b.a],J[b.b]);if(dd<bd){bd=dd;best=PK[BONE2PART[b.n]||b.n]}}part[i]=best}
+  cutJoints(part,J);cutShoulders(part,J);cleanIslands(part,D);
   S.part=part;S.partFor=S.jver;S.undo=[];S.layers=null;
   return findFace();
 }
+
+function chamfer(mask,w,h){const N=w*h,D=new Float32Array(N);for(let i=0;i<N;i++)D[i]=mask[i]?1e6:0;const a=1,b=1.414;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(!D[i])continue;let v=D[i];if(x>0)v=Math.min(v,D[i-1]+a);if(y>0){v=Math.min(v,D[i-w]+a);if(x>0)v=Math.min(v,D[i-w-1]+b);if(x<w-1)v=Math.min(v,D[i-w+1]+b)}D[i]=v}
+  for(let y=h-1;y>=0;y--)for(let x=w-1;x>=0;x--){const i=y*w+x;if(!D[i])continue;let v=D[i];if(x<w-1)v=Math.min(v,D[i+1]+a);if(y<h-1){v=Math.min(v,D[i+w]+a);if(x<w-1)v=Math.min(v,D[i+w+1]+b);if(x>0)v=Math.min(v,D[i+w-1]+b)}D[i]=v}
+  return D}
+function inkLines(w,h,alpha,d){const N=w*h,dark=new Uint8Array(N);for(let i=0;i<N;i++)dark[i]=alpha[i]>24&&lum(d,i*4)<85?1:0;
+  const T=chamfer(dark,w,h),core=new Uint8Array(N);for(let i=0;i<N;i++)core[i]=T[i]>=3.2?0:1;// 0 = middle of a thick dark area
+  const F=chamfer(core,w,h),ink=new Uint8Array(N);for(let i=0;i<N;i++)ink[i]=dark[i]&&F[i]>3.5?1:0;return ink}
+// straight cut through elbows and knees: the line halfway between the two bone directions
+function cutJoints(part,J){const {w,h}=S,N=w*h;
+  for(const [a,jn,b,pk,ck] of [['shoulderL','elbowL','handL','uarmL','larmL'],['shoulderR','elbowR','handR','uarmR','larmR'],['hipL','kneeL','footL','ulegL','llegL'],['hipR','kneeR','footR','ulegR','llegR']]){
+    const A=J[a],B=J[jn],C=J[b],l1=dist(A,B)||1,l2=dist(B,C)||1;let nx=(B[0]-A[0])/l1+(C[0]-B[0])/l2,ny=(B[1]-A[1])/l1+(C[1]-B[1])/l2;const nl=Math.hypot(nx,ny);
+    if(nl<.2){nx=(C[0]-B[0])/l2;ny=(C[1]-B[1])/l2}else{nx/=nl;ny/=nl}
+    const R=.75*Math.min(l1,l2),P=PK[pk],Q=PK[ck],jx=B[0]-S.ox,jy=B[1]-S.oy;
+    for(let y=Math.max(0,Math.floor(jy-R));y<=Math.min(h-1,jy+R);y++)for(let x=Math.max(0,Math.floor(jx-R));x<=Math.min(w-1,jx+R);x++){const i=y*w+x,q=part[i];if(q!==P&&q!==Q)continue;
+      const dx=x-jx,dy=y-jy;if(dx*dx+dy*dy>R*R)continue;part[i]=dx*nx+dy*ny>0?Q:P}}}
+// shoulders: body pixels only join the upper arm if they sit inside the arm's own width
+function cutShoulders(part,J){const {w,h,alpha}=S,N=w*h,B=PK.body;
+  for(const sd of ['L','R']){const sh=J['shoulder'+sd],el=J['elbow'+sd],ha=J['hand'+sd],U=PK['uarm'+sd],F=PK['larm'+sd];
+    // arm half-width: measured across the forearm, where the arm is usually clear of the body
+    const fx=ha[0]-el[0],fy=ha[1]-el[1],fl=Math.hypot(fx,fy)||1,px=-fy/fl,py=fx/fl,ws=[];
+    for(const t of [.3,.45,.6]){const cx=el[0]+fx*t-S.ox,cy=el[1]+fy*t-S.oy;let n=0;for(const sg of [1,-1])for(let k=1;k<60;k++){const x=Math.round(cx+px*k*sg),y=Math.round(cy+py*k*sg);if(x<0||y<0||x>=w||y>=h||alpha[y*w+x]<=40||(part[y*w+x]!==F&&part[y*w+x]!==U))break;n++}ws.push(n/2)}
+    ws.sort((a,b)=>a-b);const ul=dist(sh,el),hw=Math.max(3,Math.min(.4*ul,ws[1]*1.15));
+    const cl=dist(J.neck,sh)||1,c1=[(sh[0]-J.neck[0])/cl,(sh[1]-J.neck[1])/cl],u1=[(el[0]-sh[0])/(ul||1),(el[1]-sh[1])/(ul||1)];let nx=c1[0]+u1[0],ny=c1[1]+u1[1];const nl=Math.hypot(nx,ny)||1;nx/=nl;ny/=nl;
+    const R=ul+hw*2,jx=sh[0]-S.ox,jy=sh[1]-S.oy;
+    for(let y=Math.max(0,Math.floor(jy-R));y<=Math.min(h-1,jy+R);y++)for(let x=Math.max(0,Math.floor(jx-R));x<=Math.min(w-1,jx+R);x++){const i=y*w+x,q=part[i];if(q!==B&&q!==U)continue;
+      const X=x+S.ox,Y=y+S.oy,inArm=segDist(X,Y,sh,el)<hw*1.3&&((X-sh[0])*nx+(Y-sh[1])*ny>-hw*.3);
+      if(q===U&&!inArm)part[i]=B;else if(q===B&&inArm&&segDist(X,Y,sh,el)<hw*.9)part[i]=U}}}
+// stray bits that are not joined to their own bone go to the piece they touch most
+function cleanIslands(part,D){const {w,h}=S,N=w*h;
+  for(let pass=0;pass<2;pass++){const lab=new Int32Array(N).fill(-1);let id=0;
+    for(let i=0;i<N;i++){if(!part[i]||lab[i]>=0)continue;const p=part[i],st=[i],px=[];lab[i]=id;let seed=false;const touch={};
+      while(st.length){const k=st.pop();px.push(k);if(D[k]===0)seed=true;for(const j of nb4(k,w,N)){if(j<0)continue;if(part[j]===p){if(lab[j]<0){lab[j]=id;st.push(j)}}else if(part[j])touch[part[j]]=(touch[part[j]]||0)+1}}
+      id++;if(seed)continue;const best=Object.entries(touch).sort((a,b)=>b[1]-a[1])[0];if(best)px.forEach(k=>part[k]=+best[0])}}}
 function components(test,isEdge){
   const {w,h}=S,N=w*h,lab=new Uint8Array(N),st=new Int32Array(N),out=[];
   for(let i=0;i<N;i++){if(lab[i]||!test(i))continue;let sp=0,n=0,sx=0,sy=0,edge=false,x0=w,y0=h,x1=0,y1=0;const px=[];st[sp++]=i;lab[i]=1;
@@ -1006,6 +1089,7 @@ function buildRig(){
     const nv=uv.length/2,rp=new Float32Array(nv*2),wi=new Int8Array(nv*4),wv=new Float32Array(nv*4);
     for(let v=0;v<nv;v++){const x=uv[v*2]+S.ox,y=uv[v*2+1]+S.oy;rp[v*2]=x;rp[v*2+1]=y;weights(P.k,x,y).forEach(([bi,ww],k)=>{wi[v*4+k]=bi;wv[v*4+k]=ww})}
     pieces.push({p,z:P.z,img:L.c,uv:new Float32Array(uv),rp,wi,wv,tris:new Uint32Array(tris),nv,def:new Float32Array(nv*2)})}
+  if(!S.meshLimbs)makeSolid(pieces,J,bones);
   pieces.sort((a,b)=>a.z-b.z);
   const hx=Math.round(J.head[0]-S.ox),hy=Math.round(J.head[1]-S.oy);let R=0,G=0,B=0,n=0;
   for(let y=hy-6;y<=hy+6;y++)for(let x=hx-6;x<=hx+6;x++){if(x<0||y<0||x>=w||y>=h)continue;const k=(y*w+x)*4;if(S.srcData[k+3]>200){R+=S.srcData[k];G+=S.srcData[k+1];B+=S.srcData[k+2];n++}}
@@ -1013,6 +1097,29 @@ function buildRig(){
   S.rig={bones,pieces,restS:BONES.map(b=>J[b.a])};
   S.groundY=Math.max(J.footL[1],J.footR[1]);S.hair={a:0,v:0,ph:null,px:null,py:null};
   if(!S.pose)S.pose=newPose();
+}
+
+/* ---------- solid pieces with round joint caps (paper cut-out style): bends stay closed, nothing tears ---------- */
+function makeSolid(pieces,J,bones){
+  const {w,h,part,srcData:d,alpha}=S,N=w*h,headBits=new Set([PK.head,PK.hair,PK.eyes,PK.mouth]);
+  const owns=(p,q)=>p===PK.head?headBits.has(q):q===p;
+  for(const pc of pieces){const P=PARTS[pc.p];if(pc.p===PK.body)continue;
+    const bi=BI[P.bone],caps=[];
+    for(const [jn,Pp,Cc] of JOINTDEF){if(Pp!==P.k&&Cc!==P.k)continue;const pa=PK[Pp],ch=PK[Cc],jx=J[jn][0]-S.ox,jy=J[jn][1]-S.oy;
+      // radius = how far the limb reaches around the joint before leaving the drawing
+      let rr=0;const rmax=Math.max(5,.45*Math.min(bones[BI[PARTS[ch].bone]].len,Pp==='body'?bones[BI.spine].len:bones[BI[PARTS[pa].bone]].len));
+      for(let a=0;a<16;a++){const ca=Math.cos(a*Math.PI/8),sa=Math.sin(a*Math.PI/8);let t=0;for(;t<rmax*1.6;t+=1){const x=Math.round(jx+ca*t),y=Math.round(jy+sa*t);if(x<0||y<0||x>=w||y>=h||alpha[y*w+x]<=40)break;const q=part[y*w+x];if(!(owns(pa,q)||owns(ch,q)))break}rr+=Math.min(t,rmax)}
+      rr=Math.max(4,Math.min(rmax,rr/16*1.15));caps.push([jx,jy,rr,pa,ch])}
+    // copy own pixels + cap pixels into a small canvas
+    let x0=w,y0=h,x1=-1,y1=-1;const inCap=(x,y,q)=>{for(const [cx,cy,rr,pa,ch] of caps)if((x-cx)**2+(y-cy)**2<=rr*rr&&(owns(pa,q)||owns(ch,q)))return true;return false};
+    const take=new Uint8Array(N);
+    for(let i=0;i<N;i++){if(alpha[i]<=24)continue;const q=part[i];const x=i%w,y=i/w|0;if(owns(pc.p,q)||inCap(x,y,q)){take[i]=1;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+    if(x1<0)continue;const cw=x1-x0+1,ch=y1-y0+1,c=document.createElement('canvas');c.width=cw;c.height=ch;
+    const src=pc.img.getContext('2d').getImageData(x0,y0,cw,ch).data,g=c.getContext('2d'),id=g.createImageData(cw,ch),o=id.data;
+    for(let y=0;y<ch;y++)for(let x=0;x<cw;x++){const i=(y+y0)*w+x+x0;if(!take[i])continue;const k=i*4,kk=(y*cw+x)*4;
+      if(src[kk+3]){o[kk]=src[kk];o[kk+1]=src[kk+1];o[kk+2]=src[kk+2];o[kk+3]=src[kk+3]}else{o[kk]=d[k];o[kk+1]=d[k+1];o[kk+2]=d[k+2];o[kk+3]=d[k+3]}}
+    g.putImageData(id,0,0);
+    Object.assign(pc,{solid:true,bi,simg:c,sx:x0+S.ox,sy:y0+S.oy,sw:cw,sh:ch,def:new Float32Array(8),nv:4})}
 }
 function fk(P){
   const R=S.rig,wa=new Float64Array(NB),s=[],e=[],root=[S.joints.hip[0]+P.rx,S.joints.hip[1]+P.ry];
@@ -1022,11 +1129,14 @@ function fk(P){
 }
 const boneMats=f=>BONES.map((b,i)=>{const d=f.wa[i]-S.rig.bones[i].wr;return[Math.cos(d),Math.sin(d),S.rig.restS[i][0],S.rig.restS[i][1],f.s[i][0],f.s[i][1],d]});
 function skinPiece(pc,M){
+  if(pc.solid){const m=M[pc.bi],c=[[pc.sx,pc.sy],[pc.sx+pc.sw,pc.sy],[pc.sx+pc.sw,pc.sy+pc.sh],[pc.sx,pc.sy+pc.sh]];
+    c.forEach(([px,py],k)=>{const dx=px-m[2],dy=py-m[3];pc.def[k*2]=m[0]*dx-m[1]*dy+m[4];pc.def[k*2+1]=m[1]*dx+m[0]*dy+m[5]});pc.M=m;return}
   for(let v=0;v<pc.nv;v++){const px=pc.rp[v*2],py=pc.rp[v*2+1];let x=0,y=0;
     for(let k=0;k<4;k++){const w=pc.wv[v*4+k];if(!w)continue;const m=M[pc.wi[v*4+k]],dx=px-m[2],dy=py-m[3];x+=w*(m[0]*dx-m[1]*dy+m[4]);y+=w*(m[1]*dx+m[0]*dy+m[5])}
     pc.def[v*2]=x;pc.def[v*2+1]=y}
 }
 function drawPiece(pc){
+  if(pc.solid){const m=pc.M;if(!m)return;ctx.save();ctx.transform(m[0],m[1],-m[1],m[0],m[4]-(m[0]*m[2]-m[1]*m[3]),m[5]-(m[1]*m[2]+m[0]*m[3]));ctx.drawImage(pc.simg,pc.sx,pc.sy);ctx.restore();return}
   const img=pc.img,d=pc.def,uv=pc.uv,T=pc.tris,IW=img.width,IH=img.height;
   for(let k=0;k<T.length;k+=3){
     const i0=T[k]*2,i1=T[k+1]*2,i2=T[k+2]*2;
@@ -1282,7 +1392,16 @@ function buildKitRig(){
   S.groundY=g;S.hair={a:0,v:0,ph:null,px:null,py:null};if(!S.pose)S.pose=newPose();
 }
 document.querySelectorAll('.pill[data-step]').forEach(p=>p.addEventListener('click',()=>goStep(+p.dataset.step)));
-function useImage(im){S.mode='draw';S.srcOrig=im;S.pose=newPose();S.keys=[];S.face='none';S.chatter=false;S.part=null;S.pop=false;processImage();goStep(2)}
+function useImage(im){S.mode='draw';S.srcOrig=im;S.pose=newPose();S.keys=[];S.face='none';S.chatter=false;S.part=null;S.pop=false;processImage();goStep(2);if($('cutBg').checked&&!seeThrough(im))aiCutPicture(im)}
+function seeThrough(im){const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0,32,32);const d=g.getImageData(0,0,32,32).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]<200)n++;return n>20}
+async function aiCutPicture(im){const IW=im.naturalWidth||im.width,IH=im.naturalHeight||im.height,sc=Math.min(1,1400/Math.max(IW,IH)),W=Math.round(IW*sc),H=Math.round(IH*sc);
+  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0,W,H);
+  toast('✂️ AI is cutting out your buddy…');S.aiCut=true;syncUI();
+  try{const A=await u2mask(c,W,H);if(S.srcOrig!==im||S.mode!=='draw')return;const id=g.getImageData(0,0,W,H);
+    let keep=0;for(let i=0;i<W*H;i++){const a=A[i]<.15?0:A[i]>.6?1:(A[i]-.15)/.45;id.data[i*4+3]=Math.round(id.data[i*4+3]*a);if(a>.5)keep++}
+    if(keep<W*H*.02)return;g.putImageData(id,0,0);S.srcOrig=c;S.preCut=true;try{processImage()}finally{S.preCut=false}S.part=null;S.layers=null;
+    toast('✂️ Cut out by AI!')}
+  catch(e){console.warn('cut',e)}finally{S.aiCut=false;syncUI()}}
 function loadFile(file){if(!file||!file.type.startsWith('image/')){toast('That is not a picture 🙈');return}
   const im=new Image();im.onload=()=>useImage(im);im.onerror=()=>toast('Hmm, I could not open that picture');im.src=URL.createObjectURL(file)}
 $('pickBtn').onclick=()=>$('file').click();
@@ -1295,7 +1414,7 @@ $('stagewrap').addEventListener('drop',e=>{e.preventDefault();K.hoverZone=null;c
   const fl=[...e.dataTransfer.files];if(S.mode==='kit'||fl.length>1||fl.some(f=>/\.zip$/i.test(f.name)))ingest(fl);else loadFile(fl[0])});
 $('sampleBtn').onclick=()=>useImage(sampleBuddy());
 $('cutBg').onchange=()=>{if(S.srcOrig){S.part=null;processImage();if(S.step>1)goStep(2)}};
-$('guessBtn').onclick=()=>{guessJoints();toast('✨ New guess!')};
+$('guessBtn').onclick=async()=>{guessJoints();if(!await aiJoints())toast('✨ New guess!')};
 $('readyBtn').onclick=()=>goStep(3);
 $('cutDoneBtn').onclick=()=>goStep(4);
 $('chipsFace').onclick=$('chipsBody').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;S.cur=+b.dataset.p;if(S.pop){S.pop=false}buildOverlay();syncUI()};
@@ -1473,16 +1592,17 @@ function renderAnat(){const a=K.anat||ANAT.kid,tot=(a.head+a.torso+a.uleg+a.lleg
 const ANAT_PROMPT=`Look at this full-body cartoon character standing. Give the pixel positions (x,y from the top-left of the image, in the image's own pixels) of these points on the character:
 headTop (top of the hair), chin, shoulderL, shoulderR, elbowL, elbowR, wristL, wristR, hipL, hipR, kneeL, kneeR, ankleL, ankleR, soleL, soleR (bottom of the shoes). L means the side on the viewer's left.
 If an arm is bent or hidden, give where that joint would be. Answer with JSON only: {"w":imageWidth,"h":imageHeight,"p":{"headTop":[x,y],...}}`;
-async function learnAnat(file){const sample=await getSample();if(!sample){toast('📏 Learning needs the published page: pick a body type for now');return}
-  let img;try{img=await loadImg(URL.createObjectURL(file))}catch(e){toast('Could not open that picture');return}
-  const c=document.createElement('canvas'),sc=Math.min(1,900/Math.max(img.width,img.height));c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
-  const blob=await new Promise(r=>c.toBlob(r,'image/png'));toast('📏 Claude is measuring the body…');
-  try{const out=await sample.json(ANAT_PROMPT+` The image is ${c.width}×${c.height}.`,{images:[blob],modelTier:'default'}),P=out&&out.p;const d=(a,b)=>Math.hypot(P[a][0]-P[b][0],P[a][1]-P[b][1]),avg=(a,b)=>(d(a+'L',b+'L')+d(a+'R',b+'R'))/2;
-    const H=Math.abs(P.chin[1]-P.headTop[1]);if(!(H>5))throw new Error('no head');const hipY=(P.hipL[1]+P.hipR[1])/2;
-    const a={head:1,torso:(hipY-P.chin[1])/H,uleg:avg('hip','knee')/H,lleg:avg('knee','ankle')/H,uarm:avg('shoulder','elbow')/H,larm:avg('elbow','wrist')/H,shoulder:d('shoulderL','shoulderR')/H,hip:d('hipL','hipR')/H,shoe:((P.soleL[1]-P.ankleL[1])+(P.soleR[1]-P.ankleR[1]))/2/H};
+async function learnAnat(file){let img;try{img=await loadImg(URL.createObjectURL(file))}catch(e){toast('Could not open that picture');return}
+  toast('📏 Measuring the body…');
+  try{const sc=Math.min(1,700/Math.max(img.width,img.height)),w=Math.round(img.width*sc),h=Math.round(img.height*sc),c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,w,h);
+    const id=g.getImageData(0,0,w,h);removeBg(id);g.putImageData(id,0,0);const al=new Uint8Array(w*h);for(let i=0;i<w*h;i++)al[i]=id.data[i*4+3];
+    const P=await poseRun(c,w,h,al);if(!P)throw new Error('none');let top=h,bot=0;for(let i=0;i<w*h;i++)if(al[i]>40){const y=i/w|0;if(y<top)top=y;if(y>bot)bot=y}
+    const d=(i,j)=>Math.hypot(P[i][0]-P[j][0],P[i][1]-P[j][1]),av=(i,j)=>(d(i,j)+d(i+1,j+1))/2,shY=(P[5][1]+P[6][1])/2,hipY=(P[11][1]+P[12][1])/2,ankY=(P[15][1]+P[16][1])/2;
+    const H=(shY-top)*.88,chin=top+H;if(!(H>5))throw new Error('no head');
+    const a={head:1,torso:(hipY-chin)/H,uleg:av(11,13)/H,lleg:av(13,15)/H,uarm:av(5,7)/H,larm:av(7,9)/H,shoulder:d(5,6)/H,hip:d(11,12)/H,shoe:Math.max(.1,(bot-ankY)/H)};
     for(const k in a)if(!(a[k]>.05&&a[k]<4))throw new Error('odd '+k);
     setAnat(a,'Learned from '+file.name.slice(0,20));toast('📏 Learned! Outline, snap spots and skeleton now follow this body')}
-  catch(e){toast(e&&e.code==='rate_limited'?'Busy, try again in a minute':'📏 Could not measure that picture: try a clear full-body drawing')}}
+  catch(e){console.warn(e);toast('📏 Could not measure that picture: try a clear full-body drawing')}}
 function autoArrange(){
   // anatomy in head units, from the chosen body type (or learned from a picture)
   const AN=K.anat||ANAT.kid,tot=AN.head+AN.torso+AN.uleg+AN.lleg+AN.shoe,Hu=CHARH/tot,cx=LW/2,ground=GROUND-10;
@@ -2243,7 +2363,7 @@ function sampleBuddy(){
 
 applyDims(FMT);goStep(1);
 requestAnimationFrame(render);
-window.WB={dbg:{grpOf:k=>grpOf(k),handleAt:m=>handleAt(m),gHandleAt:m=>gHandleAt(m),slotHit:m=>slotHit(m)},setFormat,get LW(){return LW},S,K,fk,wear,zoneAt,runAction,frameAt,unfreeze:()=>{S.frozen=false;stopPlay()},get MOTIONS(){return MOTIONS},buildKitZip,ingest,goStep,headCut:()=>headCut()};
+window.WB={dbg:{grpOf:k=>grpOf(k),handleAt:m=>handleAt(m),gHandleAt:m=>gHandleAt(m),slotHit:m=>slotHit(m)},setFormat,get LW(){return LW},S,K,fk,wear,zoneAt,runAction,frameAt,unfreeze:()=>{S.frozen=false;stopPlay()},get MOTIONS(){return MOTIONS},buildKitZip,ingest,goStep,headCut:()=>headCut(),aiJoints,aiSkeleton,useImage:im=>useImage(im)};
 
 /* ---- 360° turn: the whole body turns around its middle, the head turns like a ball ---- */
 const TDEPTH={nose:1.25,mouth:1.08,eyeL:1.07,eyeR:1.07,browL:1.08,browR:1.08,glasses:1.12,hair:1.0,head:1};
@@ -2853,7 +2973,19 @@ async function u2sess(){if(CUT.sess)return CUT.sess;if(!window.ort){await new Pr
   const u=new Uint8Array(await (await fetch('lib/u2netp.wasm')).arrayBuffer());let o=9;const leb=()=>{let r=0,sh=0,b;do{b=u[o++];r+=(b&127)*2**sh;sh+=7}while(b&128);return r};const size=leb(),st=o,nl=leb();o+=nl;
   return CUT.sess=await ort.InferenceSession.create(u.subarray(o,st+size),{executionProviders:['wasm']})}
 // AI mask (0..1 per pixel, full size)
-async function u2mask(src,W,H){const s=await u2sess(),c=document.createElement('canvas');c.width=c.height=320;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,320,320);g.drawImage(src,0,0,320,320);
+// better cut-out: ISNet trained on cartoon characters (skytnt/anime-seg, Apache-2.0), 8-bit copy in lib/
+const SEG={sess:null,bad:false};
+async function segSess(){if(SEG.sess)return SEG.sess;await u2sess();const b=await (await fetch('lib/animeseg_int8.onnx')).arrayBuffer();
+  ort.env.wasm.numThreads=self.crossOriginIsolated?Math.min(4,navigator.hardwareConcurrency||1):1;return SEG.sess=await ort.InferenceSession.create(new Uint8Array(b),{executionProviders:['wasm']})}
+async function segMask(src,W,H){const s=await segSess(),Z=1024,sc=Z/Math.max(W,H),nw=Math.round(W*sc),nh=Math.round(H*sc),ox=(Z-nw)>>1,oy=(Z-nh)>>1;
+  const c=document.createElement('canvas');c.width=c.height=Z;const g=c.getContext('2d',{willReadFrequently:true});g.fillStyle='#000';g.fillRect(0,0,Z,Z);g.drawImage(src,ox,oy,nw,nh);
+  const d=g.getImageData(0,0,Z,Z).data,N=Z*Z,x=new Float32Array(3*N);for(let i=0;i<N;i++)for(let k=0;k<3;k++)x[k*N+i]=d[i*4+k]/255;
+  const o=await s.run({[s.inputNames[0]]:new ort.Tensor('float32',x,[1,3,Z,Z])}),m=o[s.outputNames[0]].data;
+  const mc=document.createElement('canvas');mc.width=nw;mc.height=nh;const mg=mc.getContext('2d'),md=mg.createImageData(nw,nh);
+  for(let y=0;y<nh;y++)for(let xx=0;xx<nw;xx++){const v=Math.max(0,Math.min(255,Math.round(m[(y+oy)*Z+xx+ox]*255))),k=(y*nw+xx)*4;md.data[k]=md.data[k+1]=md.data[k+2]=v;md.data[k+3]=255}mg.putImageData(md,0,0);
+  const big=document.createElement('canvas');big.width=W;big.height=H;const bg=big.getContext('2d',{willReadFrequently:true});bg.imageSmoothingQuality='high';bg.drawImage(mc,0,0,W,H);const bd=bg.getImageData(0,0,W,H).data,A=new Float32Array(W*H);for(let i=0;i<W*H;i++)A[i]=bd[i*4]/255;return A}
+async function u2mask(src,W,H){if(!SEG.bad){try{return await segMask(src,W,H)}catch(e){console.warn('seg',e);SEG.bad=true}}return u2maskSmall(src,W,H)}
+async function u2maskSmall(src,W,H){const s=await u2sess(),c=document.createElement('canvas');c.width=c.height=320;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,320,320);g.drawImage(src,0,0,320,320);
   const d=g.getImageData(0,0,320,320).data;let mx=1e-6;for(let i=0;i<d.length;i+=4)mx=Math.max(mx,d[i],d[i+1],d[i+2]);mx/=255;
   const M=[.485,.456,.406],SD=[.229,.224,.225],x=new Float32Array(3*102400);for(let i=0;i<102400;i++)for(let k=0;k<3;k++)x[k*102400+i]=(d[i*4+k]/255/mx-M[k])/SD[k];
   const out=await s.run({[s.inputNames[0]]:new ort.Tensor('float32',x,[1,3,320,320])}),m=out[s.outputNames[0]].data;let lo=1e9,hi=-1e9;for(const v of m){lo=Math.min(lo,v);hi=Math.max(hi,v)}
@@ -3342,20 +3474,26 @@ $('tapStop').onclick=()=>{K.tap=null;syncTap();toast('🦴 Drag any dot to fine-
 const AISKEL_PROMPT=`This is a cartoon character made of cut-out parts, standing and facing the viewer. Find the centre of each joint, as pixel positions (x,y from the top-left of this image, in this image's own pixels). "left"/"right" mean the LEFT and RIGHT side of the IMAGE, not the character's own left/right.
 Points: head (centre of the head), neck (where head meets body), hip (centre of the pelvis/belt), shoulderLeft, elbowLeft, wristLeft, shoulderRight, elbowRight, wristRight, hipLeft (top of the left leg), kneeLeft, ankleLeft, hipRight, kneeRight, ankleRight.
 Put elbows and knees where the limb bends, wrists where the hand meets the arm, ankles where the shoe meets the leg. Reply with JSON only: {"p":{"head":[x,y],"neck":[x,y],...}}`;
-async function aiSkeleton(){const sample=await getSample();if(!sample){toast('🤖 AI joints work on the published page: use 👆 Tap joints myself here');return}
+// render the puppet twice (white, then black backdrop): pixels that stay the same are the puppet
+function snapPuppet(x0,y0,x1,y1){const bgs=S.bgs.map(q=>q.bg),dots=S.dots,sel=K.sel,ms=K.msel,out=[];
+  try{K.sel=null;K.msel=[];for(const col of ['#ffffff','#000000']){S.bgs.forEach(q=>q.bg='c:'+col);for(const k in BGS)delete BGS[k];S.snapClean=true;S.dots=false;draw(performance.now());
+    const c=document.createElement('canvas');c.width=Math.round(x1-x0);c.height=Math.round(y1-y0);c.getContext('2d').drawImage(cv,x0*dpr,y0*dpr,(x1-x0)*dpr,(y1-y0)*dpr,0,0,c.width,c.height);out.push(c)}}
+  finally{S.bgs.forEach((q,i)=>q.bg=bgs[i]);for(const k in BGS)delete BGS[k];S.snapClean=false;S.dots=dots;K.sel=sel;K.msel=ms}
+  const [A,B]=out,w=A.width,h=A.height,da=A.getContext('2d').getImageData(0,0,w,h).data,db=B.getContext('2d').getImageData(0,0,w,h).data,al=new Uint8Array(w*h);
+  for(let i=0;i<w*h;i++){const k=i*4,diff=Math.abs(da[k]-db[k])+Math.abs(da[k+1]-db[k+1])+Math.abs(da[k+2]-db[k+2]);al[i]=diff<60?255:0}
+  return{c:A,w,h,al}}
+async function aiSkeleton(){
   const keys=KSLOTS.map(x=>x.k).filter(k=>K.st[k].act>=0);const b=groupBox(keys);if(!b){toast('Add some parts first');return}
-  if(K.tap){K.tap=null;syncTap()}S.aiSkel=true;syncUI();
+  if(K.tap){K.tap=null;syncTap()}S.aiSkel=true;syncUI();toast('🤖 Finding the joints…');
   const x0=Math.max(0,b[0]-30),y0=Math.max(0,b[1]-30),x1=Math.min(LW,b[2]+30),y1=Math.min(LH,b[3]+30);
-  S.snapClean=true;try{draw(performance.now())}finally{S.snapClean=false}
-  const sc=Math.min(1,1000/((y1-y0)*dpr)),c=document.createElement('canvas');c.width=Math.round((x1-x0)*dpr*sc);c.height=Math.round((y1-y0)*dpr*sc);
-  c.getContext('2d').drawImage(cv,x0*dpr,y0*dpr,(x1-x0)*dpr,(y1-y0)*dpr,0,0,c.width,c.height);
-  const blob=await new Promise(r=>c.toBlob(r,'image/png'));const k2=1/(dpr*sc),D=([x,y])=>[x0+x*k2,y0+y*k2];
-  try{const out=await sample.json(AISKEL_PROMPT+` The image is ${c.width}×${c.height}.`,{images:[blob],modelTier:'default'}),P=out&&out.p;if(!P)throw new Error('none');
-    const a=slotEnds('uarmL')||slotEnds('ulegL'),bb=slotEnds('uarmR')||slotEnds('ulegR'),lLeft=a&&bb?a.c[0]<=bb.c[0]:true,S1=lLeft?'Left':'Right',S2=lLeft?'Right':'Left';
-    const map={head:'head',neck:'neck',hip:'hip',shoulderL:'shoulder'+S1,elbowL:'elbow'+S1,handL:'wrist'+S1,shoulderR:'shoulder'+S2,elbowR:'elbow'+S2,handR:'wrist'+S2,hipL:'hip'+S1,kneeL:'knee'+S1,footL:'ankle'+S1,hipR:'hip'+S2,kneeR:'knee'+S2,footR:'ankle'+S2};
-    pushHist();let n=0;for(const [j,nm] of Object.entries(map)){const v=P[nm];if(Array.isArray(v)&&isFinite(v[0])&&isFinite(v[1])&&v[0]>=-5&&v[1]>=-5&&v[0]<=c.width+5&&v[1]<=c.height+5){K.joints[j]=D(v);n++}}
-    if(!n)throw new Error('none');K.jman=true;K.jedit=true;K.partsDirty=false;S.joints=K.joints;toast(`🤖 Claude placed ${n} joints! Drag any dot that is off, or tap 👆 to redo one by one`)}
-  catch(e){toast(e&&e.code==='rate_limited'?'🤖 Busy right now: try again in a minute':'🤖 Could not read the joints: try 👆 Tap joints myself')}
+  try{const sn=snapPuppet(x0,y0,x1,y1),P=await poseRun(sn.c,sn.w,sn.h,sn.al);if(!P)throw new Error('none');
+    const avg=P.reduce((a,p)=>a+p[2],0)/17;if(avg<.25)throw new Error('weak');
+    const old={};for(const k in K.joints)old[k]=[K.joints[k][0]-x0,K.joints[k][1]-y0];
+    const ox=S.ox,oy=S.oy;S.ox=0;S.oy=0;let r;try{r=poseToJoints(P,sn.w,sn.h,sn.al,old)}finally{S.ox=ox;S.oy=oy}
+    const a=slotEnds('uarmL')||slotEnds('ulegL'),bb=slotEnds('uarmR')||slotEnds('ulegR'),lLeft=a&&bb?a.c[0]<=bb.c[0]:true;
+    pushHist();for(const [j,v] of Object.entries(r.J)){const nm=lLeft?j:j.replace(/L$/,'#').replace(/R$/,'L').replace(/#$/,'R');K.joints[nm]=[v[0]+x0,v[1]+y0]}
+    K.jman=true;K.jedit=true;K.partsDirty=false;S.joints=K.joints;toast(r.weak?'🤖 Most joints placed. Drag any dot that is off.':'🤖 Joints placed! Drag any dot that is off, or tap 👆 to redo one by one')}
+  catch(e){console.warn(e);toast('🤖 Could not find the joints: try 👆 Tap joints myself')}
   S.aiSkel=false;syncUI()}
 $('aiSkelBtn').onclick=()=>aiSkeleton();
 
