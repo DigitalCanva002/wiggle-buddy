@@ -290,6 +290,46 @@ body.float:not(.sidePin):not(.sideOpen) #sideTab{display:flex;flex-direction:col
   body.studio .tlab{height:calc(var(--fw)*.5)}
   #dock .frames{max-height:30vh}
 }
+
+/* ===== V8 phone + upright tablet: app layout (stage top, tab bar bottom, options as a bottom sheet) ===== */
+body.mob{--railH:66px}
+body.mob header{flex-wrap:nowrap;overflow-x:auto;gap:6px;padding:6px 8px;scrollbar-width:none}
+body.mob header::-webkit-scrollbar{display:none}
+body.mob header>*{flex:0 0 auto}
+body.mob header .logo{font-size:20px}
+body.mob main,body.mob main.kit,body.mob main.kit.nolib{display:block;padding:0 8px calc(var(--dockH) + var(--railH) + 10px)}
+body.mob #stagewrap{position:relative;top:0;margin:4px auto 0;max-width:min(100%,calc((100dvh - var(--hdrH) - var(--dockH) - var(--railH) - 26px) * 16 / 9))}
+body.mob main.port #stagewrap{max-width:min(100%,calc((100dvh - var(--hdrH) - var(--dockH) - var(--railH) - 26px) * 9 / 16))}
+body.mob #rail{display:flex;flex-direction:row;position:fixed;left:0;right:0;bottom:0;top:auto;z-index:60;height:var(--railH);max-height:none;overflow-x:auto;overflow-y:hidden;gap:6px;padding:6px 8px;background:var(--paper,#FFF8EC);border-top:4px solid var(--ink);scrollbar-width:none}
+body.mob #rail::-webkit-scrollbar{display:none}
+body.mob #rail .steps{flex-direction:row;flex:0 0 auto;gap:6px}
+body.mob #rail .pill,body.mob #rail .rbtn{width:62px;min-height:0;height:50px;padding:2px;border-radius:14px;box-shadow:0 3px 0 var(--ink);font-size:11px;gap:0}
+body.mob #rail .ri{font-size:20px}
+body.mob #rail hr,body.mob #railMiniB{display:none}
+body.mob.hasdock #dock{position:fixed;left:0;right:0;bottom:var(--railH);z-index:55;padding:6px 8px;border-top:3px solid var(--ink)}
+body.mob #dock .dockbar{margin-bottom:4px}
+body.mob #dock .dockbar .btn{min-height:36px;padding:2px 8px;font-size:12px}
+body.mob #dock .dockbar .speed{min-width:150px}
+body.mob #dock .frames{max-height:24vh}
+body.mob .frame,body.mob .tlab{height:calc(var(--fw)*.55)!important}
+body.mob #side,body.mob.float:not(.sidePin) #side,body.mob.float.sidePin #side,
+body.mob main.kit:not(.nolib) #tree,body.mob.float:not(.treePin) main.kit:not(.nolib) #tree{position:fixed;left:0;right:0;top:auto;bottom:var(--railH);width:auto;height:min(62dvh,560px);max-height:none;z-index:58;margin:0;background:var(--paper,#FFF8EC);border:4px solid var(--ink);border-bottom:0;border-radius:24px 24px 0 0;padding:6px 10px 10px;overflow-y:auto;box-shadow:0 -10px 30px rgba(43,35,64,.3);transform:translateY(calc(100% + var(--railH)));visibility:hidden;transition:transform .22s ease}
+body.mob.sideOpen #side,body.mob.float.sideOpen #side{transform:none;visibility:visible}
+body.mob main.kit:not(.nolib) #tree,body.mob.float:not(.treePin) main.kit:not(.nolib) #tree{transform:none;visibility:visible;z-index:59}
+body.mob #side::before,body.mob #tree::before{content:"";display:block;width:54px;height:6px;border-radius:9px;background:rgba(43,35,64,.25);margin:2px auto 6px}
+body.mob .pbar{display:flex;position:sticky;top:-6px;z-index:5;background:var(--paper,#FFF8EC);gap:6px;justify-content:flex-end;padding:2px 0 6px}
+body.mob #sidePinB,body.mob #treePinB{display:none}
+body.mob #sideTab,body.mob.float:not(.sidePin):not(.sideOpen) #sideTab{display:flex;flex-direction:row;gap:4px;position:fixed;right:10px;left:auto;top:auto;bottom:calc(var(--dockH) + var(--railH) + 10px);border:3px solid var(--ink);border-radius:999px;padding:6px 12px;box-shadow:0 3px 0 var(--ink);font-size:13px;z-index:57}
+body.mob #sideTab .ri{font-size:18px}
+body.mob.sideOpen #sideTab{display:none!important}
+body.mob #libShow{display:none!important}
+/* wide (16:9) stage on an upright screen: timeline sits right under the stage, no empty gap */
+body.mob{padding-bottom:var(--railH)}
+body.mob main:not(.port){padding-bottom:6px!important}
+body.mob.hasdock main:not(.port) ~ #dock{position:sticky;bottom:var(--railH);margin-top:4px}
+body.mob main:not(.port) ~ #dock .frames{max-height:38vh}
+body.mob main:not(.port) ~ #sideTab{bottom:calc(var(--railH) + 10px)}
+
 </style>
 </head>
 <body>
@@ -2948,7 +2988,7 @@ function pillHTML(t){const m=String(t).match(/^(\d+)\s*·\s*(.+?)\s+(\S+)$/u);re
   document.body.classList.add('studio');const rail=$('rail'),nav=document.querySelector('header nav.steps');
   nav.querySelectorAll('.pill').forEach(p=>p.innerHTML=pillHTML(p.textContent.trim()));rail.appendChild(nav);
   rail.insertAdjacentHTML('beforeend','<hr><button class="rbtn" id="railLib" title="Show or hide the puppet folders"><span class="ri">🗂️</span><span>Folders</span></button>');
-  $('railLib').onclick=()=>{const show=$('main').classList.contains('nolib');setLib(show);syncRail()};
+  $('railLib').onclick=()=>{const show=$('main').classList.contains('nolib');setLib(show);if(show&&document.body.classList.contains('mob'))document.body.classList.remove('sideOpen');syncRail()};
   // timeline dock: the movie controls and the frames
   const card=$('frames').closest('.card'),dock=$('dock');dock.appendChild(card);
   const bar=document.createElement('div');bar.className='dockbar';const first=card.querySelector('.row');bar.appendChild(first);
@@ -2957,7 +2997,7 @@ function pillHTML(t){const m=String(t).match(/^(\d+)\s*·\s*(.+?)\s+(\S+)$/u);re
   card.insertBefore(bar,$('frames'));
   const setZ=z=>{document.body.style.setProperty('--fw',z+'px');bar.querySelectorAll('[data-z]').forEach(b=>b.classList.toggle('on',+b.dataset.z===z));try{localStorage.setItem('wb_fw',z)}catch(e){}};
   bar.querySelector('.dsize').onclick=e=>{const b=e.target.closest('[data-z]');if(b&&b.dataset.z){setZ(+b.dataset.z);renderKeys()}};
-  let z=84;try{z=+localStorage.getItem('wb_fw')||(innerWidth<900?56:84)}catch(e){}setZ(z);
+  let z=84;try{z=+localStorage.getItem('wb_fw')||(innerWidth<600?56:innerWidth<1100&&innerHeight>innerWidth?110:84)}catch(e){}setZ(z);
   // keep the stage and panels sized around the dock and header
   const hdr=document.querySelector('header'),ro=new ResizeObserver(()=>{document.body.style.setProperty('--dockH',(document.body.classList.contains('hasdock')?dock.offsetHeight:0)+'px');document.body.style.setProperty('--hdrH',hdr.offsetHeight+'px')});ro.observe(dock);ro.observe(hdr);
 })();
@@ -2972,14 +3012,14 @@ function finfoUpd(){const e=$('finfo');if(!e)return;const N=Math.max(chN(),S.key
   side.insertAdjacentHTML('afterbegin','<div class="pbar"><button id="sidePinB" title="Keep the options open beside the stage">📌 Pin</button><button id="sideX" title="Hide the options">✕ Hide</button></div>');
   tree.querySelector('h2').insertAdjacentHTML('afterend','<div class="pbar"><button id="treePinB" title="Keep the folders open beside the stage">📌 Pin</button></div>');
   rail.insertAdjacentHTML('afterbegin','<button class="rbtn" id="railMiniB" title="Make the section buttons smaller"><span class="ri">◀</span><span>Smaller</span></button>');
-  const fit=()=>{B.classList.toggle('float',innerWidth>900)};fit();addEventListener('resize',fit);
+  const fit=()=>{const m=innerWidth<=900||(innerWidth<=1100&&innerHeight>innerWidth);B.classList.add('float');B.classList.toggle('mob',m);document.body.style.setProperty('--hdrH',document.querySelector('header').offsetHeight+'px')};fit();addEventListener('resize',fit);
   const pin=(k,on)=>{B.classList.toggle(k,on);ls('wb_'+k,on?1:0);$(k+'B').classList.toggle('on',on);$(k+'B').textContent=on?'📌 Pinned':'📌 Pin'};
   pin('sidePin',ls('wb_sidePin')==='1');pin('treePin',ls('wb_treePin')==='1');
   const mini=on=>{B.classList.toggle('railMini',on);ls('wb_railMini',on?1:0);$('railMiniB').innerHTML=on?'<span class="ri">▶</span>':'<span class="ri">◀</span><span>Smaller</span>'};mini(ls('wb_railMini')==='1');
   $('railMiniB').onclick=()=>mini(!B.classList.contains('railMini'));
   $('sidePinB').onclick=()=>pin('sidePin',!B.classList.contains('sidePin'));
   $('treePinB').onclick=()=>pin('treePin',!B.classList.contains('treePin'));
-  window.sideShow=on=>B.classList.toggle('sideOpen',on);
+  window.sideShow=on=>{B.classList.toggle('sideOpen',on);if(on&&B.classList.contains('mob')&&$('main').classList.contains('kit')&&!$('main').classList.contains('nolib')){setLib(false);syncRail()}};
   $('sideX').onclick=()=>sideShow(false);$('sideTab').onclick=()=>sideShow(true);
   rail.addEventListener('click',e=>{if(e.target.closest('.pill[data-step]'))setTimeout(()=>{sideShow(true);side.scrollTop=0},0)});
   // working on the stage hides the floating panels; picking a part brings the options back

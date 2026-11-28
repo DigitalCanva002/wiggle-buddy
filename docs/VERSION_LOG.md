@@ -308,3 +308,4 @@ Built from Version 6 (V6 stays frozen in v6_2026-11-27/, last live V6 = 17958080
 - Big-stage mode (laptop/tablet): stage fills the screen; options panel floats over the right side, opens when you tap a section or pick a part, hides when you work on the stage. 📌 Pin keeps it beside the stage. ⚙️ Options tab brings it back.
 - Folders float too (📌 Pin to keep them docked). Section buttons can shrink to icons (◀ Smaller). Timeline folds to one row (▾).
 - Short screens: smaller section buttons, timeline buttons on one sliding row.
+- Phone and upright tablet: app layout. Stage on top, timeline right under it, section buttons as a tab bar at the bottom, options and folders slide up as a bottom sheet (✕ Hide or tap the stage to close). Tablets get bigger frame pictures.
