@@ -1274,7 +1274,7 @@ function mirJ(jp,P){const fl=P.flip??1;if(fl>=0)return jp;const hx=jp.hip[0],o={
 function drawScene(P,fr,t,alpha){const pd=propDyn();try{return drawScene0(P,fr,t,alpha)}finally{propUndo(pd)}}
 function drawScene0(P,fr,t,alpha){const f=fk(P),M=boneMats(f);S.renderFr=fr||null;S.dp=P;ctx.save();if(alpha)ctx.globalAlpha=alpha;
   const fl=P.flip??1;if(fl!==1){const hx=f.jp.hip[0];ctx.translate(hx,0);ctx.scale(Math.sign(fl||1)*Math.max(.04,Math.abs(fl)),1);ctx.translate(-hx,0)}
-  if(S.rig.kit)drawKitTurn(P,M,t);else{for(const pc of S.rig.pieces)skinPiece(pc,M);for(const pc of S.rig.pieces)drawPiece(pc);drawFaceParts(M,t);drawFace(f,t)}
+  if(S.rig.kit)drawKitTurn(P,M,t);else{for(const pc of S.rig.pieces)skinPiece(pc,M);for(const pc of S.rig.pieces)drawPiece(pc);drawFaceParts(M,t);drawFace(f,t);drawBoneProps(M)}
   ctx.restore();S.renderFr=null;S.dp=null;return f}
 function render(now){if(!S.frozen)draw(now);requestAnimationFrame(render)}
 function draw(now){
@@ -1389,7 +1389,7 @@ function goStep(n){
   const tree=kit&&n>=2;$('tree').classList.toggle('hidden',!tree);$('main').classList.toggle('kit',tree);
   $('kitPlay').classList.toggle('hidden',!kit);$('coverRow').classList.toggle('hidden',kit);
   const lab={2:kit?'2 · Parts 🧩':'2 · Dots 🦴',3:kit?'3 · Skeleton 🦴':'3 · Cut ✂️',4:'4 · Animate 🎬',5:'5 · Lights 💡',6:'6 · Camera 🎥',7:'7 · VFX ✨',8:'8 · Props 🎒'};
-  document.querySelectorAll('.pill').forEach(p=>{const k=+p.dataset.step;if(lab[k])p.innerHTML=pillHTML(lab[k]);p.classList.toggle('on',k===n);p.disabled=k>1&&!S.src&&!kit||k>4&&!kit;p.classList.toggle('hidden',false)});
+  document.querySelectorAll('.pill').forEach(p=>{const k=+p.dataset.step;if(lab[k])p.innerHTML=pillHTML(lab[k]);p.classList.toggle('on',k===n);p.disabled=k>1&&!S.src&&!kit||k>4&&!kit&&!(S.rig||S.keys.length);p.classList.toggle('hidden',false)});
   if(n===4)renderKeys();
   if(kit){renderTree();updateSel();renderAnat();if(n===4){renderKitPlay();renderPickers();renderScenes();renderTV();renderHV();renderM3()}}$('sceneCard').classList.toggle('hidden',!(kit&&n===4));
   {const kit2=S.mode==='kit';document.body.classList.toggle('hasdock',n>=4);if(kit2&&n!==S._lastStep){if(n>=4)setLib(false);else if(n===2||n===3)setLib(true)}S._lastStep=n;if(n>=4)renderKeys();syncRail();}
@@ -2696,7 +2696,7 @@ const LIGHTS={
 const SHOTS={wide:['🏞️','Wide',1],med:['🧍','Medium',1.6],close:['🙂','Close-up',2.5],xclose:['👀','Very close',3.6]};
 const CMOVES={none:['⏸️','Still'],in:['🔍','Zoom in'],out:['🔭','Zoom out'],panL:['⬅️','Pan left'],panR:['➡️','Pan right'],shake:['📳','Shake']};
 const FX={layers:[],sil:null,mask:null,rim:null};
-function fxOn(){return!!(CH&&S.mode==='kit'&&S.rig&&(S.step>=5||S.play==='frames'||S.movieRec))}
+function fxOn(){return!!(CH&&(S.mode==='kit'||S.mode==='draw')&&S.rig&&(S.step>=5||S.play==='frames'||S.movieRec))}
 function camOn(){return fxOn()&&S.step!==8}
 function lightOf(b){const L=(b&&b.light)||{p:'none'},P=LIGHTS[L.p]||LIGHTS.none,o={...P,p:L.p||'none'};for(const k of ['dir','sh','len','br','warm','rim'])if(L[k]!=null)o[k]=L[k];return o}
 function mixW(hex,a){const n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255,m=v=>Math.round(255+(v-255)*a);return`rgb(${m(r)},${m(g)},${m(b)})`}
@@ -2919,6 +2919,11 @@ function propDyn(){const tau=(CH&&CH.gt||Math.max(0,S.fi))/S.fps,ch=charH(),done
 function propUndo(d){for(const [o,x,y,r,s] of d){o.x=x;o.y=y;o.rot=r;o.s=s}}
 async function propAdd(src){const w=PWHERE[PR.where];if(!S.rig&&w[2]){toast('Build and rig the character first (steps 2–4)');return}
   let f;try{f=src.file||await emojiFile(src.em)}catch(e){toast('⚠️ '+e.message);return}const name=(src.em||'🖼️')+' '+(src.name||'Prop');
+  if(S.mode==='draw'&&PR.where!=='stage'){const J=S.joints;if(!J||!S.rig){toast('Cut and animate your buddy first (steps 2–4)');return}
+    const id=PFN.base+(++PFN.n);PF[id]={id,name,url:f.url,img:f.img,blob:f.blob,isProp:true};const hd=dist(J.neck,J.head),bh=Math.max(J.footL[1],J.footR[1])-J.head[1]+hd;
+    const at=PR.where==='head'?[J.head[0],J.head[1]-hd*.95]:PR.where==='body'?[(J.neck[0]+J.hip[0])/2,(J.neck[1]+J.hip[1])/2]:J[w[4]];
+    const p={id:Date.now()%1e9+(++PFN.n),fid:id,x:at[0],y:at[1],h:bh*w[5]*1.15,rot:0,flip:false,front:true,mot:'none',amt:1,spd:1,from:null,to:null,bone:w[3],where:PR.where};
+    (S.props=S.props||[]).push(p);PR.sel={kind:'stage',id:p.id};renderProps();autoSave(true);toast(`${name} is in the ${w[1].toLowerCase()}: it moves with your buddy`);return}
   if(PR.where==='stage'){const id=PFN.base+(++PFN.n),pf={id,name,url:f.url,img:f.img,blob:f.blob,isProp:true};PF[id]=pf;const h=LH*.22*(src.em&&/🌳|🌲|🌴|🏠|⛺|🚗|🚀|🛋️|🛏️|🚪/.test(src.em)?2:1);
     const p={id:Date.now()%1e9+(++PFN.n),fid:id,x:LW*(.25+.5*Math.random()),y:GROUND+6,h,rot:0,flip:false,front:false,mot:'none',amt:1,spd:1,from:null,to:null};(S.props=S.props||[]).push(p);PR.sel={kind:'stage',id:p.id};
     renderProps();autoSave(true);toast(`${name} is on the stage: drag it where you want`);return}
@@ -2928,8 +2933,14 @@ async function propAdd(src){const w=PWHERE[PR.where];if(!S.rig&&w[2]){toast('Bui
   const def={f:'Extra',k,n:name,bone:w[3],z:PR.where==='head'?26:PR.where==='body'?10.5:(sd?sd.z:20)+.05,from:srcK,prop:{mot:'none',amt:1,spd:1,where:PR.where}};KSLOTS.push(def);KS[k]=def;
   let y=jp[1];if(PR.where==='head'){const ho=K.st.head,hi=ho&&ho.act>=0&&ho.items[ho.act]?ho.items[ho.act].f.img:null;const top=hi?ho.y-hi.height*ho.s*(ho.items[ho.act].k||1)/2:jp[1]-ch*.12;y=top+target*.12;jp[0]=ho?ho.x:jp[0]}K.st[k]={items:[{f:fo,name,k:1}],act:0,last:0,x:jp[0],y,s,s0:s,rot:0,flip:false,flipV:false,manual:true,zo:0,bone:null,gx:jp[0],gy:jp[1]};
   PR.sel={kind:'held',k};kitChanged();renderProps();autoSave(true);toast(`${name} is in the ${w[1].toLowerCase()} (a new puppet layer: it moves with the rig)`)}
-function drawStageProps(front,t){const P=S.props||[];if(!P.length||S.mode!=='kit'||S.step<4)return;const g=Math.max(0,CH&&CH.gi||S.fi);
-  for(const p of P){if(!!p.front!==front)continue;if(p.from!=null&&g<p.from||p.to!=null&&g>p.to)continue;const f=PF[p.fid];if(!f||!f.img)continue;const im=f.img,h=p.h,w=h*im.width/im.height,tau=Math.max(0,((CH&&CH.gt||S.fi)-(p.from||0))/S.fps),m=propMot(p.mot,tau,p.amt,p.spd);
+// props held by a picture puppet: they ride on a bone (hand, head, body, foot)
+function drawBoneProps(M){const P=S.props;if(!P||!P.length)return;const g=Math.max(0,CH&&CH.gi||S.fi);
+  for(const p of P){if(!p.bone)continue;if(p.from!=null&&g<p.from||p.to!=null&&g>p.to)continue;const f=PF[p.fid],m=M[BI[p.bone]];if(!f||!f.img||!m)continue;const im=f.img,h=p.h,w=h*im.width/im.height;
+    ctx.save();ctx.transform(m[0],m[1],-m[1],m[0],m[4]-(m[0]*m[2]-m[1]*m[3]),m[5]-(m[1]*m[2]+m[0]*m[3]));ctx.translate(p.x,p.y);ctx.rotate((p.rot||0)*PI/180);ctx.scale(p.flip?-1:1,1);
+    ctx.drawImage(im,-w/2,p.where==='head'?-h*.75:-h/2,w,h);
+    if(PR.sel&&PR.sel.kind==='stage'&&PR.sel.id===p.id&&S.step===8&&!S.play&&!S.movieRec){ctx.strokeStyle='#9B5DE5';ctx.lineWidth=3;ctx.setLineDash([8,6]);ctx.strokeRect(-w/2-4,(p.where==='head'?-h*.75:-h/2)-4,w+8,h+8)}ctx.restore()}}
+function drawStageProps(front,t){const P=S.props||[];if(!P.length||S.step<4)return;const g=Math.max(0,CH&&CH.gi||S.fi);
+  for(const p of P){if(p.bone)continue;if(!!p.front!==front)continue;if(p.from!=null&&g<p.from||p.to!=null&&g>p.to)continue;const f=PF[p.fid];if(!f||!f.img)continue;const im=f.img,h=p.h,w=h*im.width/im.height,tau=Math.max(0,((CH&&CH.gt||S.fi)-(p.from||0))/S.fps),m=propMot(p.mot,tau,p.amt,p.spd);
     let x=p.x+(m.dx||0)*h,y=p.y+(m.dy||0)*h;if(p.mot==='roll'||p.mot==='drive'){const span=LW+w*2;x=((x-(-w))%span+span)%span-w}
     ctx.save();ctx.fillStyle='rgba(20,16,42,.18)';ctx.beginPath();ctx.ellipse(x,p.y,w*.42,Math.max(4,h*.05),0,0,2*PI);ctx.fill();
     const piv=m.piv==='mid'?[x,y-h/2]:[x,y];ctx.translate(piv[0],piv[1]);ctx.rotate((p.rot||0)*PI/180+(m.r||0));ctx.scale((p.flip?-1:1)*(m.sx||1)*(m.sq?2-m.sq:1),(m.sy||1)*(m.sq||1));
