@@ -1216,8 +1216,10 @@ function makeSolid(pieces,J,bones){
     for(const [jn,Pp,Cc] of JOINTDEF){if(Pp!==P.k&&Cc!==P.k)continue;const pa=PK[Pp],ch=PK[Cc],jx=J[jn][0]-S.ox,jy=J[jn][1]-S.oy;
       // radius = how far the limb reaches around the joint before leaving the drawing
       let rr=0;const rmax=Math.max(5,.45*Math.min(bones[BI[PARTS[ch].bone]].len,Pp==='body'?bones[BI.spine].len:bones[BI[PARTS[pa].bone]].len));
-      for(let a=0;a<16;a++){const ca=Math.cos(a*Math.PI/8),sa=Math.sin(a*Math.PI/8);let t=0;for(;t<rmax*1.6;t+=1){const x=Math.round(jx+ca*t),y=Math.round(jy+sa*t);if(x<0||y<0||x>=w||y>=h||alpha[y*w+x]<=40)break;const q=part[y*w+x];if(!(owns(pa,q)||owns(ch,q)))break}rr+=Math.min(t,rmax)}
-      rr=Math.max(4,Math.min(rmax,rr/16*1.15));caps.push([jx,jy,rr,pa,ch])}
+      const rays=[];for(let a=0;a<16;a++){const ca=Math.cos(a*Math.PI/8),sa=Math.sin(a*Math.PI/8);let t=0;for(;t<rmax*1.6;t+=1){const x=Math.round(jx+ca*t),y=Math.round(jy+sa*t);if(x<0||y<0||x>=w||y>=h||alpha[y*w+x]<=40)break;const q=part[y*w+x];if(!(owns(pa,q)||owns(ch,q)))break}rays.push(Math.min(t,rmax));rr+=Math.min(t,rmax)}
+      // wrist/ankle: the cap only covers the limb's thickness, never the whole hand or foot (that made a second hand/foot)
+      if(PARTS[ch].end!=null){rays.sort((a,b)=>a-b);rr=Math.max(3,Math.min(rays[4]*1.05,.22*bones[BI[PARTS[pa].bone]].len))}
+      else rr=Math.max(4,Math.min(rmax,rr/16*1.15));caps.push([jx,jy,rr,pa,ch])}
     // copy own pixels + cap pixels into a small canvas
     let x0=w,y0=h,x1=-1,y1=-1;const inCap=(x,y,q)=>{for(const [cx,cy,rr,pa,ch] of caps)if((x-cx)**2+(y-cy)**2<=rr*rr&&(owns(pa,q)||owns(ch,q)))return true;return false};
     const take=new Uint8Array(N);
