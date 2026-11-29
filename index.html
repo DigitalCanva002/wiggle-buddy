@@ -2015,12 +2015,19 @@ $('sayBtn').onclick=()=>{const txt=$('sayTxt').value.trim()||'Hello friends! Wel
   try{if(window.speechSynthesis){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.rate=.95;speechSynthesis.speak(u)}}catch(e){}};
 /* ---------- AI sorting: Claude looks at each picture and files it ---------- */
 let SAMPLE;
-// AI that looks at pictures: inside the old Claude page it used Claude directly; on the website it goes through /api/ai (Vercel AI Gateway)
-const toDataURLAI=b=>new Promise((res,rej)=>{if(typeof b==="string")return res(b);const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)});
-const SITE_AI={async limits(){return{images:true}},async json(prompt,opts={}){const images=await Promise.all((opts.images||[]).map(toDataURLAI));
-  const r=await fetch('api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,images})});const j=await r.json().catch(()=>({}));
-  if(!r.ok){const e=new Error(j.error||'AI failed');e.code=j.code==='rate_limited'?'rate_limited':j.code||'failed';throw e}return j.data}};
-async function getSample(){if(SAMPLE!==undefined)return SAMPLE;try{SAMPLE=window.claude&&window.claude.use?await window.claude.use('sample'):null}catch(e){SAMPLE=null}if(!SAMPLE&&location.protocol.startsWith('http'))SAMPLE=SITE_AI;return SAMPLE}
+// AI that looks at pictures, always free: inside the Claude page it uses the viewer's own Claude; on the website it uses Chrome's built-in AI (Gemini Nano, runs on the computer itself)
+const NANO_IO={expectedInputs:[{type:'text',languages:['en']},{type:'image'}],expectedOutputs:[{type:'text',languages:['en']}]};
+const CHROME_AI={perImage:true,sess:null,
+  async ready(){try{if(!('LanguageModel' in self))return'unavailable';return await LanguageModel.availability(NANO_IO)}catch(e){return'unavailable'}},
+  async session(){if(this.sess)return this.sess;this.sess=await LanguageModel.create({...NANO_IO,monitor(m){m.addEventListener('downloadprogress',e=>toast(`🤖 Getting Chrome's built-in AI ready (first time only)… ${Math.round(e.loaded*100)}%`))}});return this.sess},
+  async ask(prompt,img,schema){const base=await this.session(),s=await base.clone();try{const r=await s.prompt([{role:'user',content:[{type:'text',value:prompt},{type:'image',value:img}]}],schema?{responseConstraint:schema}:{});return JSON.parse(r)}finally{s.destroy&&s.destroy()}}};
+const toImgAI=f=>{const im=f.img,T=256,c=document.createElement('canvas');c.width=c.height=T;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,T,T);const s=Math.min((T-24)/im.width,(T-24)/im.height,4);g.drawImage(im,(T-im.width*s)/2,(T-im.height*s)/2,im.width*s,im.height*s);return c};
+const ONE_PROMPT=`This picture is ONE separate piece of a cut-out 2D cartoon puppet. Which piece is it?
+head = head base (may have hair, ears, face); hair = hair only; nose; eye = one eye (may be closed); brow = one eyebrow; mouth; glasses (also hats); torso = body/shirt/hoodie without arms; upper_arm = upper sleeve; lower_arm = forearm or sleeve with a cuff; hand; upper_leg = thigh; lower_leg = shin with a cuff or ankle; shoe; other = pupil, tiny bit or unclear.
+variant only for eye (open|happy|blink|angry|wide|sad), mouth (smile|sad|worried|wow|ah|oh|ee|oo|mbp|fv|lth|shock), hand (relaxed|wave|thumbs|peace|point|fist), lower_arm (straight|bent); otherwise "none".
+side = which side of the picture the piece sits on when the character faces us (left|right), or "none" if you can't tell or it is not a left/right piece.`;
+const ONE_SCHEMA={type:'object',properties:{part:{type:'string',enum:['head','hair','nose','eye','brow','mouth','glasses','torso','upper_arm','lower_arm','hand','upper_leg','lower_leg','shoe','other']},variant:{type:'string'},side:{type:'string',enum:['left','right','none']}},required:['part','variant','side']};
+async function getSample(){if(SAMPLE!==undefined)return SAMPLE;try{SAMPLE=window.claude&&window.claude.use?await window.claude.use('sample'):null}catch(e){SAMPLE=null}if(!SAMPLE&&await CHROME_AI.ready()!=='unavailable')SAMPLE=CHROME_AI;return SAMPLE}
 async function sheetFor(files){
   const T=220,cols=5,rows=Math.ceil(files.length/cols),c=document.createElement('canvas');c.width=cols*T;c.height=rows*T;const g=c.getContext('2d');
   g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
@@ -2057,16 +2064,18 @@ function applyAI(res){
 async function aiSort(files){
   if(!files.length)return;
   const sample=await getSample();
-  if(!sample){toast('🤖 AI sorting needs the published page. Drag these pictures into folders for now.');return}
+  if(!sample){toast('🤖 AI sorting needs Chrome on a computer with built-in AI. On this device, drag the pictures into folders, or name them like hand_left.png');return}
   try{const lim=await sample.limits();if(lim&&!lim.images){toast('🤖 AI picture sorting is not available right now');return}}catch(e){}
   K.aiBusy=true;renderTree();const res=[];
   try{
     for(let b=0;b<files.length;b+=20){const batch=files.slice(b,b+20);
       K.aiMsg=`🤖 Looking at pictures ${b+1}–${b+batch.length} of ${files.length}…`;renderTree();toast(K.aiMsg);
+      if(sample.perImage){for(let i=0;i<batch.length;i++){const f=batch[i];K.aiMsg=`🤖 Looking at picture ${b+i+1} of ${files.length}…`;renderTree();if(i%5===0)toast(K.aiMsg);
+        try{const r=await sample.ask(ONE_PROMPT,toImgAI(f),ONE_SCHEMA);res.push({f,part:String(r.part||'').toLowerCase(),variant:r.variant&&r.variant!=='none'?String(r.variant).toLowerCase():null,side:r.side&&r.side!=='none'?r.side:null})}catch(e){if(i===0&&b===0)throw e}}continue}
       const out=await sample.json(AIPROMPT(batch.length),{images:[await sheetFor(batch)],modelTier:'default'});
       const arr=out&&Array.isArray(out.items)?out.items:Array.isArray(out)?out:[];
       arr.forEach(r=>{const f=batch[(r.n|0)-1];if(f)res.push({f,part:String(r.part||'').toLowerCase().replace(/[\s-]+/g,'_'),variant:r.variant?String(r.variant).toLowerCase():null,side:r.side?String(r.side).toLowerCase():null})})}
-  }catch(e){K.aiBusy=false;renderTree();toast(e&&e.code==='rate_limited'?'🤖 Busy right now: try “Sort with AI” again in a minute':e&&e.code==='needs_card'?'🤖 AI sorting is not switched on yet: the site owner needs to unlock the free AI credits in Vercel (one time). Drag the pictures in by hand for now':e&&e.code==='no_credits'?'🤖 The free AI credits for this month are used up: drag the pictures in by hand':e&&e.code==='no_token'?'🤖 AI is not switched on for this site yet: drag the pictures in by hand':e&&e.code==='not_granted'?'🤖 AI sorting was not allowed: drag the pictures in by hand':'🤖 AI sorting stopped: drag the rest in by hand');if(!res.length)return}
+  }catch(e){K.aiBusy=false;renderTree();toast(e&&e.code==='rate_limited'?'🤖 Busy right now: try “Sort with AI” again in a minute':e&&e.name==='NotAllowedError'?'🤖 Chrome did not let the built-in AI start: tap “Sort with AI” again':e&&e.name==='NotSupportedError'?'🤖 Chrome\'s built-in AI cannot look at pictures on this computer: drag them in by hand':e&&e.code==='not_granted'?'🤖 AI sorting was not allowed: drag the pictures in by hand':'🤖 AI sorting stopped: drag the rest in by hand');if(!res.length)return}
   pushHist();const n=applyAI(res);K.aiBusy=false;K.aiMsg='';autoArrange();renderTree();updateSel();
   const left=K.files.filter(inTray).length;toast(`🤖 AI put ${n} pictures in folders${left?` · ${left} extras left in New files`:''}!`);
 }
@@ -3254,11 +3263,11 @@ async function dpGuess(){const S_=DRW.strokes.filter(s=>s.pts.length);if(!S_.len
       const out=await s.run({pixel_values:new ort.Tensor('float32',X,[1,1,28,28])}),L=out.logits.data,mx=Math.max(...L);let sum=0;const ex=Array.from(L,v=>{const e=Math.exp(v-mx);sum+=e;return e});ex.forEach((e,i)=>acc[i]+=e/sum/V.length)}
     if(ver!==DRW.gv)return;DRW.guess=Array.from(acc,(p,i)=>[i,p]).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([i,p])=>({n:DRW.labels[i],p}))}catch(e){console.warn('qd',e);DRW.guess=[{n:'(the guesser could not start here)',p:0}]}dpGuessUI();dpAskAI(ver)}
 // when the website AI is switched on, it looks at the coloured drawing too and usually knows better
-async function dpAskAI(ver){if(DRW.aiOff||!location.protocol.startsWith('http')||window.claude)return;clearTimeout(DRW.aiT);DRW.aiT=setTimeout(async()=>{if(ver!==DRW.gv)return;
-  try{const c=document.createElement('canvas');c.width=c.height=384;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,384,384);g.drawImage(dpCv,0,0,384,384);
-    const r=await SITE_AI.json('This is a child\'s drawing. What object is it? Answer JSON only: {"guesses":["word","word","word"]} with up to 3 short everyday English nouns, best first.',{images:[c.toDataURL('image/png')]});
+async function dpAskAI(ver){if(DRW.aiOff||window.claude)return;clearTimeout(DRW.aiT);DRW.aiT=setTimeout(async()=>{if(ver!==DRW.gv)return;
+  try{if(await CHROME_AI.ready()!=='available'){DRW.aiOff=true;return}const c=document.createElement('canvas');c.width=c.height=384;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,384,384);g.drawImage(dpCv,0,0,384,384);
+    const r=await CHROME_AI.ask('This is a child\'s drawing. What object is it? Give up to 3 short everyday English nouns, best first.',c,{type:'object',properties:{guesses:{type:'array',items:{type:'string'},maxItems:3}},required:['guesses']});
     if(ver!==DRW.gv||!r||!Array.isArray(r.guesses))return;const old=DRW.guess.slice();DRW.guess=r.guesses.slice(0,3).map((n,i)=>({n:String(n).toLowerCase(),p:.9-i*.2,ai:1}));
-    for(const q of old)if(DRW.guess.length<4&&!DRW.guess.some(x=>x.n===q.n))DRW.guess.push(q);dpGuessUI()}catch(e){if(['needs_card','no_token','no_credits'].includes(e.code))DRW.aiOff=true}},1200)}
+    for(const q of old)if(DRW.guess.length<4&&!DRW.guess.some(x=>x.n===q.n))DRW.guess.push(q);dpGuessUI()}catch(e){DRW.aiOff=true}},1200)}
 function dpGuessUI(){const G=DRW.guess||[];$('dpGuess').innerHTML=G.length?'<div class="tiny">🤖 Looks like… tap one to make it neat ✨</div><div class="row">'+G.map((g,i)=>`<button class="mini wide${i?'':' on'}" data-g="${esc(g.n)}">${DGEMO[g.n]||'🏷️'} ${esc(g.n)} ${g.p?Math.round(g.p*100)+'%':''}</button>`).join('')+'</div>':'<span class="tiny">🤖 Start drawing: I will guess what it is.</span>'}
 $('dpGuess').onclick=async e=>{const b=e.target.closest('[data-g]');if(!b)return;const n=b.dataset.g,em=DGEMO[n];DRW.name=n;
   if(!em){toast(`🏷️ Named it “${n}”`);return}try{const f=await emojiFile(em);dpPush();dpX.save();dpX.setTransform(1,0,0,1,0,0);dpX.clearRect(0,0,DRW.W,DRW.H);const k=Math.min(DRW.W*.8/f.img.width,DRW.H*.8/f.img.height);dpX.drawImage(f.img,(DRW.W-f.img.width*k)/2,(DRW.H-f.img.height*k)/2,f.img.width*k,f.img.height*k);dpX.restore();DRW.strokes=[];toast(`✨ Your ${n} is made neat! (↩️ Undo brings your drawing back)`)}catch(x){toast('⚠️ '+x.message)}};
