@@ -479,7 +479,10 @@ body.mob main:not(.port) ~ #sideTab{bottom:calc(var(--railH) + 10px)}
       <div class="row" id="tools">
         <button class="btn" data-tool="wand"><span class="e">🪄</span>Tap</button>
         <button class="btn" data-tool="brush"><span class="e">🖌️</span>Paint</button>
+        <button class="btn" data-tool="line" title="Draw a line across a part: everything past the line becomes the piece you picked"><span class="e">✂️</span>Cut line</button>
+        <button class="btn" data-tool="lasso" title="Draw a loop: everything inside becomes the piece you picked"><span class="e">➰</span>Lasso</button>
         <button class="btn" id="undoBtn"><span class="e">↩️</span>Undo</button>
+        <button class="btn" id="redoBtn"><span class="e">↪️</span>Redo</button>
         <button class="btn" id="popBtn"><span class="e">💥</span>Pop apart</button>
         <button class="btn" id="autoBtn"><span class="e">✨</span>Cut again</button>
       </div>
@@ -745,7 +748,7 @@ const PTK=['body','armL','armR','legL','legR'];
 const mixPT=(a,b,f)=>{const o={};for(const k of PTK)o[k]=f((a||{})[k]||0,(b||{})[k]||0);return o};
 const newPose=()=>({off:new Array(NB).fill(0),rx:0,ry:0,rot:0,flip:1,prof:0,ank:[0,0],yaw:0,turn:0,pt:{}});
 const clonePose=p=>({off:p.off.slice(),rx:p.rx,ry:p.ry,rot:p.rot,flip:p.flip??1,prof:p.prof||0,ank:(p.ank||[0,0]).slice(),yaw:p.yaw||0,turn:p.turn||0,pt:{...(p.pt||{})}});
-const lerpPose=(a,b,u)=>{const fa=a.flip??1,fb=b.flip??1,aa=a.ank||[0,0],ab=b.ank||[0,0];return{off:a.off.map((v,i)=>v+normA(b.off[i]-v)*u),rx:a.rx+(b.rx-a.rx)*u,ry:a.ry+(b.ry-a.ry)*u,rot:a.rot+normA(b.rot-a.rot)*u,flip:fa+(fb-fa)*u,prof:u<.5?a.prof||0:b.prof||0,ank:[aa[0]+(ab[0]-aa[0])*u,aa[1]+(ab[1]-aa[1])*u],yaw:(a.yaw||0)+((b.yaw||0)-(a.yaw||0))*u,turn:(a.turn||0)+normA((b.turn||0)-(a.turn||0))*u,pt:mixPT(a.pt,b.pt,(x,y)=>x+(y-x)*u)}};
+const lerpPose=(a,b,u)=>{const fa=a.flip??1,fb=b.flip??1,aa=a.ank||[0,0],ab=b.ank||[0,0];return{off:a.off.map((v,i)=>v+normA(b.off[i]-v)*u),rx:a.rx+(b.rx-a.rx)*u,ry:a.ry+(b.ry-a.ry)*u,rot:a.rot+normA(b.rot-a.rot)*u,flip:fa+(fb-fa)*u,prof:u<.5?a.prof||0:b.prof||0,ank:[0,1,2,3].map(j=>(aa[j]||0)+((ab[j]||0)-(aa[j]||0))*u),yaw:(a.yaw||0)+((b.yaw||0)-(a.yaw||0))*u,turn:(a.turn||0)+normA((b.turn||0)-(a.turn||0))*u,pt:mixPT(a.pt,b.pt,(x,y)=>x+(y-x)*u)}};
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 
 let toastT;
@@ -848,7 +851,8 @@ function guessJoints(){
   else{const d=Math.max(14,w*.1);footL=[hip[0]-d,Y(.95)];footR=[hip[0]+d,Y(.95)]}
   const hipL=[hip[0]*.45+footL[0]*.55,Y(.66)],hipR=[hip[0]*.45+footR[0]*.55,Y(.66)];
   const kneeL=[hip[0]*.25+footL[0]*.75,Y(.81)],kneeR=[hip[0]*.25+footR[0]*.75,Y(.81)];
-  const J={hip,neck,head,shoulderL,elbowL,handL,shoulderR,elbowR,handR,hipL,kneeL,footL,hipR,kneeR,footR};
+  const lp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+  const J={hip,neck,head,shoulderL,elbowL,handL:lp(elbowL,handL,.78),shoulderR,elbowR,handR:lp(elbowR,handR,.78),hipL,kneeL,footL:lp(kneeL,footL,.88),hipR,kneeR,footR:lp(kneeR,footR,.88)};
   for(const k in J)J[k]=[J[k][0]+S.ox,J[k][1]+S.oy];
   S.joints=J;S.jver++;
 }
@@ -880,8 +884,8 @@ function poseToJoints(P,w,h,al,old){
   const sL=L(5,6),sR=R(5,6),hL=L(11,12),hR=R(11,12);
   const neck=mid(sL,sR),hip=mid(hL,hR),earM=mid(P[3],P[4]),eyeM=mid(P[1],P[2]);
   let head=mid(earM,eyeM);const up=[head[0]-neck[0],head[1]-neck[1]];head=[head[0]+up[0]*.15,head[1]+up[1]*.15];
-  const J={hip,neck,head,shoulderL:sL,shoulderR:sR,elbowL:L(7,8),elbowR:R(7,8),handL:ext(L(7,8),L(9,10),.35),handR:ext(R(7,8),R(9,10),.35),
-    hipL:mid(mid(hL,hip),hL),hipR:mid(mid(hR,hip),hR),kneeL:L(13,14),kneeR:R(13,14),footL:ext(L(13,14),L(15,16),.2),footR:ext(R(13,14),R(15,16),.2)};
+  const J={hip,neck,head,shoulderL:sL,shoulderR:sR,elbowL:L(7,8),elbowR:R(7,8),handL:L(9,10),handR:R(9,10),
+    hipL:mid(mid(hL,hip),hL),hipR:mid(mid(hR,hip),hR),kneeL:L(13,14),kneeR:R(13,14),footL:L(15,16),footR:R(15,16)};
   // weak points: keep the old guess for that dot
   const src={hip:[11,12],neck:[5,6],head:[0,1,2,3,4],shoulderL:[5,6],shoulderR:[5,6],elbowL:[7,8],elbowR:[7,8],handL:[9,10],handR:[9,10],hipL:[11,12],hipR:[11,12],kneeL:[13,14],kneeR:[13,14],footL:[15,16],footR:[15,16]};
   let weak=0;for(const k in J){if(!src[k].some(ok)){J[k]=o(k);weak++}else J[k]=snap(J[k])}
@@ -902,16 +906,20 @@ const PARTS=[null,
  {k:'eyes',e:'👀',n:'Eyes',t:'',bone:'head',col:'#1E6BFF',z:8,rigid:1},
  {k:'mouth',e:'👄',n:'Mouth',t:'',bone:'head',col:'#FF2E63',z:8,rigid:1},
  {k:'uarmL',e:'💪',n:'Upper arm',t:'Upper arm',bone:'uarmL',col:'#FFC93C',z:4,side:'L'},
- {k:'larmL',e:'✋',n:'Lower arm + hand',t:'Lower arm',bone:'larmL',col:'#FF8A00',z:5,side:'L'},
+ {k:'larmL',e:'✋',n:'Lower arm',t:'Lower arm',bone:'larmL',col:'#FF8A00',z:5,side:'L'},
  {k:'uarmR',e:'💪',n:'Upper arm',t:'Upper arm',bone:'uarmR',col:'#FFC93C',z:4,side:'R'},
- {k:'larmR',e:'✋',n:'Lower arm + hand',t:'Lower arm',bone:'larmR',col:'#FF8A00',z:5,side:'R'},
+ {k:'larmR',e:'✋',n:'Lower arm',t:'Lower arm',bone:'larmR',col:'#FF8A00',z:5,side:'R'},
  {k:'ulegL',e:'🦵',n:'Thigh',t:'Thigh',bone:'ulegL',col:'#4CC9F0',z:1,side:'L'},
- {k:'llegL',e:'🦶',n:'Lower leg + foot',t:'Lower leg',bone:'llegL',col:'#3A5BFF',z:2,side:'L'},
+ {k:'llegL',e:'🦶',n:'Lower leg',t:'Lower leg',bone:'llegL',col:'#3A5BFF',z:2,side:'L'},
  {k:'ulegR',e:'🦵',n:'Thigh',t:'Thigh',bone:'ulegR',col:'#4CC9F0',z:1,side:'R'},
- {k:'llegR',e:'🦶',n:'Lower leg + foot',t:'Lower leg',bone:'llegR',col:'#3A5BFF',z:2,side:'R'}];
+ {k:'llegR',e:'🦶',n:'Lower leg',t:'Lower leg',bone:'llegR',col:'#3A5BFF',z:2,side:'R'},
+ {k:'handL',e:'🤚',n:'Hand',t:'Hand',bone:'larmL',col:'#E63946',z:5.5,side:'L',end:2},
+ {k:'handR',e:'🤚',n:'Hand',t:'Hand',bone:'larmR',col:'#E63946',z:5.5,side:'R',end:3},
+ {k:'footL',e:'👟',n:'Foot',t:'Foot',bone:'llegL',col:'#7209B7',z:2.5,side:'L',end:0},
+ {k:'footR',e:'👟',n:'Foot',t:'Foot',bone:'llegR',col:'#7209B7',z:2.5,side:'R',end:1}];
 const PK={};PARTS.forEach((p,i)=>{if(p){PK[p.k]=i;p.rgb=[1,3,5].map(o=>parseInt(p.col.slice(o,o+2),16))}});
 const BONE2PART={spine:'body',clavL:'body',clavR:'body',pelvL:'body',pelvR:'body',head:'head'};
-const JOINTDEF=[['neck','body','head'],['shoulderL','body','uarmL'],['shoulderR','body','uarmR'],['elbowL','uarmL','larmL'],['elbowR','uarmR','larmR'],['hipL','body','ulegL'],['hipR','body','ulegR'],['kneeL','ulegL','llegL'],['kneeR','ulegR','llegR']];
+const JOINTDEF=[['neck','body','head'],['shoulderL','body','uarmL'],['shoulderR','body','uarmR'],['elbowL','uarmL','larmL'],['elbowR','uarmR','larmR'],['hipL','body','ulegL'],['hipR','body','ulegR'],['kneeL','ulegL','llegL'],['kneeR','ulegR','llegR'],['handL','larmL','handL'],['handR','larmR','handR'],['footL','llegL','footL'],['footR','llegR','footR']];
 const sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
 const lum=(d,k)=>.3*d[k]+.59*d[k+1]+.11*d[k+2];
 function segDist(px,py,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy||1;let t=((px-a[0])*dx+(py-a[1])*dy)/L;t=Math.max(0,Math.min(1,t));return Math.hypot(px-a[0]-t*dx,py-a[1]-t*dy)}
@@ -942,7 +950,7 @@ function autoCut(){
   while(q.length){const nq=[];for(const i of q)for(const j of nb4(i,w,N))if(j>=0&&!part[j]&&alpha[j]>24){part[j]=part[i];nq.push(j)}q=nq}
   for(let i=0;i<N;i++){if(part[i]||alpha[i]<=24)continue;const x=i%w+S.ox,y=(i/w|0)+S.oy;let best=PK.body,bd=1e9;
     for(const b of BONES){const dd=segDist(x,y,J[b.a],J[b.b]);if(dd<bd){bd=dd;best=PK[BONE2PART[b.n]||b.n]}}part[i]=best}
-  cutJoints(part,J);cutShoulders(part,J);cleanIslands(part,D);
+  cutJoints(part,J);cutShoulders(part,J);cleanIslands(part,D);splitEnds(part,J);
   S.part=part;S.partFor=S.jver;S.undo=[];S.layers=null;
   return findFace();
 }
@@ -974,7 +982,33 @@ function cutShoulders(part,J){const {w,h,alpha}=S,N=w*h,B=PK.body;
     for(let y=Math.max(0,Math.floor(jy-R));y<=Math.min(h-1,jy+R);y++)for(let x=Math.max(0,Math.floor(jx-R));x<=Math.min(w-1,jx+R);x++){const i=y*w+x,q=part[i];if(q!==B&&q!==U)continue;
       const X=x+S.ox,Y=y+S.oy,inArm=segDist(X,Y,sh,el)<hw*1.3&&((X-sh[0])*nx+(Y-sh[1])*ny>-hw*.3);
       if(q===U&&!inArm)part[i]=B;else if(q===B&&inArm&&segDist(X,Y,sh,el)<hw*.9)part[i]=U}}}
+function splitEnds(part,J){const {w,h}=S;
+  for(const [a,b,from,to] of [['elbowL','handL','larmL','handL'],['elbowR','handR','larmR','handR'],['kneeL','footL','llegL','footL'],['kneeR','footR','llegR','footR']]){
+    const A=J[a],B=J[b],L=dist(A,B)||1,ux=(B[0]-A[0])/L,uy=(B[1]-A[1])/L,F=PK[from],T=PK[to],R=1.3*L,bx=B[0]-S.ox,by=B[1]-S.oy;
+    for(let y=Math.max(0,Math.floor(by-R));y<=Math.min(h-1,by+R);y++)for(let x=Math.max(0,Math.floor(bx-R));x<=Math.min(w-1,bx+R);x++){const i=y*w+x;if(part[i]!==F)continue;
+      if((x-bx)*ux+(y-by)*uy>0)part[i]=T}}}
 // stray bits that are not joined to their own bone go to the piece they touch most
+// ✂️ cut line and ➰ lasso
+function finishCut(d){const P=d.path,{w,h,part,alpha}=S,N=w*h,cur=S.cur;if(!part)return;
+  if(d.cut==='lasso'){if(P.length<3){toast('Draw a loop around the area');return}
+    const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.beginPath();P.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill();
+    const m=g.getImageData(0,0,w,h).data;pushUndo();let n=0;for(let i=0;i<N;i++)if(m[i*4+3]>127&&alpha[i]>24&&part[i]){part[i]=cur;n++}
+    if(!n){S.undo.pop();toast('Nothing inside the loop');return}S.layers=null;buildOverlay();toast(`➰ ${n>50?'Done':'A little bit'}: inside the loop is now ${PARTS[cur].n}`);return}
+  const A=P[0],B=P[1];if(!B||Math.hypot(B[0]-A[0],B[1]-A[1])<6){toast('Draw a line across the part (press, drag, let go)');return}
+  // which piece does the line cross?
+  const cnt={},L=Math.hypot(B[0]-A[0],B[1]-A[1]);for(let k=0;k<=L;k++){const x=Math.round(A[0]+(B[0]-A[0])*k/L),y=Math.round(A[1]+(B[1]-A[1])*k/L);if(x<0||y<0||x>=w||y>=h)continue;const q=part[y*w+x];if(q)cnt[q]=(cnt[q]||0)+1}
+  const ord=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(e=>+e[0]);let other=ord.find(q=>q!==cur);if(other==null){toast('The line must cross a part');return}
+  // "far" side = the side away from the middle of the body
+  let nx=-(B[1]-A[1])/L,ny=(B[0]-A[0])/L;const J=S.joints,bc=[(J.neck[0]+J.hip[0])/2-S.ox,(J.neck[1]+J.hip[1])/2-S.oy];if((bc[0]-A[0])*nx+(bc[1]-A[1])*ny>0){nx=-nx;ny=-ny}
+  const side=i=>{const x=i%w,y=i/w|0;return(x-A[0])*nx+(y-A[1])*ny},inBand=i=>{const x=i%w,y=i/w|0,t=((x-A[0])*(B[0]-A[0])+(y-A[1])*(B[1]-A[1]))/(L*L);return t>-.15&&t<1.15};
+  pushUndo();const seen=new Uint8Array(N),far=[],near=[];
+  for(let k=0;k<=L;k++){const x=Math.round(A[0]+(B[0]-A[0])*k/L),y=Math.round(A[1]+(B[1]-A[1])*k/L);for(const [dx,dy] of [[nx,ny],[-nx,-ny]]){const X=Math.round(x+dx*2),Y=Math.round(y+dy*2);if(X<0||Y<0||X>=w||Y>=h)continue;const i=Y*w+X;if(!seen[i]&&(part[i]===other||part[i]===cur)){seen[i]=1;(side(i)>0?far:near).push(i)}}}
+  // far side: the crossed piece (and the picked piece) beyond the line become the picked piece
+  let n=0;const st=far.slice();while(st.length){const i=st.pop();if(part[i]===other){part[i]=cur;n++}for(const j of nb4(i,w,N)){if(j<0||seen[j]||side(j)<=0||!(part[j]===other||part[j]===cur))continue;if(side(j)<3&&!inBand(j))continue;seen[j]=1;st.push(j)}}
+  // near side: picked-piece pixels that spilled over the line go back to the crossed piece
+  const st2=near.slice();while(st2.length){const i=st2.pop();if(part[i]===cur){part[i]=other;n++}for(const j of nb4(i,w,N)){if(j<0||seen[j]||side(j)>0||part[j]!==cur)continue;if(side(j)>-3&&!inBand(j))continue;seen[j]=1;st2.push(j)}}
+  if(!n){S.undo.pop();toast(`Nothing changed: pick the piece first (now: ${PARTS[cur].n}), then draw the line across where it should start`);return}
+  S.layers=null;buildOverlay();toast(`✂️ Cut! Past the line is now ${PARTS[cur].n}${PARTS[cur].side?(PARTS[cur].side===S.sideL?' (left)':' (right)'):''}`)}
 function cleanIslands(part,D){const {w,h}=S,N=w*h;
   for(let pass=0;pass<2;pass++){const lab=new Int32Array(N).fill(-1);let id=0;
     for(let i=0;i<N;i++){if(!part[i]||lab[i]>=0)continue;const p=part[i],st=[i],px=[];lab[i]=id;let seed=false;const touch={};
@@ -1071,15 +1105,17 @@ function paint(x0,y0,x1,y1){
   for(let s=0;s<=steps;s++){const cx=x0+(x1-x0)*s/steps,cy=y0+(y1-y0)*s/steps;
     for(let y=Math.max(0,Math.floor(cy-r));y<=Math.min(h-1,cy+r);y++)for(let x=Math.max(0,Math.floor(cx-r));x<=Math.min(w-1,cx+r);x++){if((x-cx)**2+(y-cy)**2>r*r)continue;const i=y*w+x;if(alpha[i]>24)part[i]=S.cur}}
 }
-function pushUndo(){S.undo.push(S.part.slice());if(S.undo.length>20)S.undo.shift()}
+function pushUndo(){S.undo.push(S.part.slice());if(S.undo.length>30)S.undo.shift();S.redo=[]}
+function cutUndo(){if(!S.undo.length){toast('Nothing to undo');return}(S.redo=S.redo||[]).push(S.part.slice());S.part=S.undo.pop();S.layers=null;buildOverlay();if(S.pop)buildLayers()}
+function cutRedo(){if(!S.redo||!S.redo.length){toast('Nothing to redo');return}S.undo.push(S.part.slice());S.part=S.redo.pop();S.layers=null;buildOverlay();if(S.pop)buildLayers()}
 function renderChips(){
   const sideWord=sd=>sd===S.sideL?'⬅️ left':'right ➡️';
   const chip=k=>{const i=PK[k],p=PARTS[i];return`<button class="btn chip${S.cur===i?' on':''}${S.counts&&!S.counts[i]?' dim':''}" data-p="${i}" title="${p.n}${p.side?' ('+sideWord(p.side)+' side as you see it)':''}"><span class="e">${p.e}</span><span class="lb"><i class="sw" style="background:${p.col}"></i>${p.n}</span></button>`};
   const L=S.sideL,R=S.sideR;
   $('chipsFace').innerHTML=['head','hair','eyes','mouth'].map(chip).join('');
   $('chipsBody').innerHTML=chip('body')+
-    `<div class="sidegrp"><div class="sideh">⬅️ Left side <small>(as you see it)</small></div><div class="row">${['uarm'+L,'larm'+L,'uleg'+L,'lleg'+L].map(chip).join('')}</div></div>`+
-    `<div class="sidegrp"><div class="sideh">Right side ➡️ <small>(as you see it)</small></div><div class="row">${['uarm'+R,'larm'+R,'uleg'+R,'lleg'+R].map(chip).join('')}</div></div>`;
+    `<div class="sidegrp"><div class="sideh">⬅️ Left side <small>(as you see it)</small></div><div class="row">${['uarm'+L,'larm'+L,'hand'+L,'uleg'+L,'lleg'+L,'foot'+L].map(chip).join('')}</div></div>`+
+    `<div class="sidegrp"><div class="sideh">Right side ➡️ <small>(as you see it)</small></div><div class="row">${['uarm'+R,'larm'+R,'hand'+R,'uleg'+R,'lleg'+R,'foot'+R].map(chip).join('')}</div></div>`;
 }
 
 /* ---------- rig: one bendy mesh per piece, smooth at the joints ---------- */
@@ -1162,6 +1198,8 @@ function drawBendy(pc){if(!bendGL()){for(const q of pc.parts){skinPiece(q,S._M);
   gl.bindBuffer(gl.ARRAY_BUFFER,BG3.bu);gl.bufferData(gl.ARRAY_BUFFER,pc.UV,gl.STATIC_DRAW);gl.enableVertexAttribArray(BG3.lu);gl.vertexAttribPointer(BG3.lu,2,gl.FLOAT,false,0,0);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,BG3.bi);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,pc.T,gl.STATIC_DRAW);gl.uniform4f(BG3.lR,x0,y0,bw,bh);
   gl.drawElements(gl.TRIANGLES,pc.T.length,gl.UNSIGNED_SHORT,0);ctx.drawImage(c,0,0,W,H,x0,y0,bw,bh)}
+const affMul=(A,B)=>[A[0]*B[0]+A[2]*B[1],A[1]*B[0]+A[3]*B[1],A[0]*B[2]+A[2]*B[3],A[1]*B[2]+A[3]*B[3],A[0]*B[4]+A[2]*B[5]+A[4],A[1]*B[4]+A[3]*B[5]+A[5]];
+const affPt=(A,p)=>[A[0]*p[0]+A[2]*p[1]+A[4],A[1]*p[0]+A[3]*p[1]+A[5]];
 function fillHoles(o,hole,w,h){let left=0;for(let i=0;i<w*h;i++)if(hole[i])left++;
   for(const skipDark of [true,false]){let guard=0;while(left&&guard++<400){const nx=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(!hole[i])continue;let r=0,g=0,b=0,n=0;
       for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=w||Y>=h)continue;const j=Y*w+X;if(hole[j]||o[j*4+3]<200||skipDark&&o[j*4]+o[j*4+1]+o[j*4+2]<240)continue;r+=o[j*4];g+=o[j*4+1];b+=o[j*4+2];n++}
@@ -1194,7 +1232,9 @@ function makeSolid(pieces,J,bones){
         const h2=hole.slice();for(let y=0;y<ch;y++)for(let x=0;x<cw;x++)if(hole[y*cw+x])for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<cw&&Y<ch&&o[(Y*cw+X)*4+3]>200)h2[Y*cw+X]=1}
         fillHoles(o,h2,cw,ch)}}
     g.putImageData(id,0,0);
-    Object.assign(pc,{solid:true,bi,simg:c,sx:x0+S.ox,sy:y0+S.oy,sw:cw,sh:ch,def:new Float32Array(8),nv:4})}
+    Object.assign(pc,{solid:true,bi,simg:c,sx:x0+S.ox,sy:y0+S.oy,sw:cw,sh:ch,def:new Float32Array(8),nv:4});
+    if(P.end!=null){const jv=J[P.k];let far=-1,tx=jv[0],ty=jv[1];for(let i=0;i<N;i++)if(part[i]===pc.p){const X=i%w+S.ox,Y=(i/w|0)+S.oy,dd=(X-jv[0])**2+(Y-jv[1])**2;if(dd>far){far=dd;tx=X;ty=Y}}
+      pc.end=P.end;pc.piv=[jv[0],jv[1]];pc.tip=[jv[0]+(tx-jv[0])*.8,jv[1]+(ty-jv[1])*.8]}}
 }
 function fk(P){
   const R=S.rig,wa=new Float64Array(NB),s=[],e=[],root=[S.joints.hip[0]+P.rx,S.joints.hip[1]+P.ry];
@@ -1205,15 +1245,16 @@ function fk(P){
 const boneMats=f=>BONES.map((b,i)=>{const d=f.wa[i]-S.rig.bones[i].wr;return[Math.cos(d),Math.sin(d),S.rig.restS[i][0],S.rig.restS[i][1],f.s[i][0],f.s[i][1],d]});
 function skinPiece(pc,M){
   if(pc.bendy){S._M=M;skinBendy(pc,M);return}
-  if(pc.solid){const m=M[pc.bi],c=[[pc.sx,pc.sy],[pc.sx+pc.sw,pc.sy],[pc.sx+pc.sw,pc.sy+pc.sh],[pc.sx,pc.sy+pc.sh]];
-    c.forEach(([px,py],k)=>{const dx=px-m[2],dy=py-m[3];pc.def[k*2]=m[0]*dx-m[1]*dy+m[4];pc.def[k*2+1]=m[1]*dx+m[0]*dy+m[5]});pc.M=m;return}
+  if(pc.solid){const m=M[pc.bi];let A=[m[0],m[1],-m[1],m[0],m[4]-(m[0]*m[2]-m[1]*m[3]),m[5]-(m[1]*m[2]+m[0]*m[3])];
+    if(pc.end!=null){const an=((S._P&&S._P.ank)||[])[pc.end]||0;if(an){const ca=Math.cos(an),sa=Math.sin(an),[jx,jy]=pc.piv,R=[ca,sa,-sa,ca,jx-ca*jx+sa*jy,jy-sa*jx-ca*jy];A=affMul(A,R)}}
+    pc.A=A;const c=[[pc.sx,pc.sy],[pc.sx+pc.sw,pc.sy],[pc.sx+pc.sw,pc.sy+pc.sh],[pc.sx,pc.sy+pc.sh]];c.forEach(([px,py],k)=>{pc.def[k*2]=A[0]*px+A[2]*py+A[4];pc.def[k*2+1]=A[1]*px+A[3]*py+A[5]});pc.M=m;return}
   for(let v=0;v<pc.nv;v++){const px=pc.rp[v*2],py=pc.rp[v*2+1];let x=0,y=0;
     for(let k=0;k<4;k++){const w=pc.wv[v*4+k];if(!w)continue;const m=M[pc.wi[v*4+k]],dx=px-m[2],dy=py-m[3];x+=w*(m[0]*dx-m[1]*dy+m[4]);y+=w*(m[1]*dx+m[0]*dy+m[5])}
     pc.def[v*2]=x;pc.def[v*2+1]=y}
 }
 function drawPiece(pc){
   if(pc.bendy){drawBendy(pc);return}
-  if(pc.solid){const m=pc.M;if(!m)return;ctx.save();ctx.transform(m[0],m[1],-m[1],m[0],m[4]-(m[0]*m[2]-m[1]*m[3]),m[5]-(m[1]*m[2]+m[0]*m[3]));ctx.drawImage(pc.simg,pc.sx,pc.sy);ctx.restore();return}
+  if(pc.solid){const A=pc.A;if(!A)return;ctx.save();ctx.transform(A[0],A[1],A[2],A[3],A[4],A[5]);ctx.drawImage(pc.simg,pc.sx,pc.sy);ctx.restore();return}
   const img=pc.img,d=pc.def,uv=pc.uv,T=pc.tris,IW=img.width,IH=img.height;
   for(let k=0;k<T.length;k+=3){
     const i0=T[k]*2,i1=T[k+1]*2,i2=T[k+2]*2;
@@ -1334,13 +1375,13 @@ function hermA(a0,a1,a2,a3,u){const b0=a1+normA(a0-a1),b2=a1+normA(a2-a1),b3=b2+
 function curvePose(p0,p1,p2,p3,u){const g=(p,k,d=0)=>p[k]??d,A=p=>p.ank||[0,0],f1=p1.flip??1,f2=p2.flip??1;
   return{off:p1.off.map((v,i)=>hermA(p0.off[i],v,p2.off[i],p3.off[i],u)),rx:herm(g(p0,'rx'),g(p1,'rx'),g(p2,'rx'),g(p3,'rx'),u),ry:herm(g(p0,'ry'),g(p1,'ry'),g(p2,'ry'),g(p3,'ry'),u),
     rot:hermA(g(p0,'rot'),g(p1,'rot'),g(p2,'rot'),g(p3,'rot'),u),flip:f1+(f2-f1)*u,prof:u<.5?p1.prof||0:p2.prof||0,
-    ank:[0,1].map(j=>hermA(A(p0)[j],A(p1)[j],A(p2)[j],A(p3)[j],u)),yaw:herm(g(p0,'yaw'),g(p1,'yaw'),g(p2,'yaw'),g(p3,'yaw'),u),turn:hermA(g(p0,'turn'),g(p1,'turn'),g(p2,'turn'),g(p3,'turn'),u),pt:(()=>{const o={};for(const k of PTK){const f=q=>(q.pt||{})[k]||0;o[k]=herm(f(p0),f(p1),f(p2),f(p3),u)}return o})()}}
+    ank:[0,1,2,3].map(j=>hermA(A(p0)[j]||0,A(p1)[j]||0,A(p2)[j]||0,A(p3)[j]||0,u)),yaw:herm(g(p0,'yaw'),g(p1,'yaw'),g(p2,'yaw'),g(p3,'yaw'),u),turn:hermA(g(p0,'turn'),g(p1,'turn'),g(p2,'turn'),g(p3,'turn'),u),pt:(()=>{const o={};for(const k of PTK){const f=q=>(q.pt||{})[k]||0;o[k]=herm(f(p0),f(p1),f(p2),f(p3),u)}return o})()}}
 let lastF=null;
 function mirJ(jp,P){const fl=P.flip??1;if(fl>=0)return jp;const hx=jp.hip[0],o={};for(const k in jp)o[k]=[hx-(jp[k][0]-hx),jp[k][1]];return o}
 function drawScene(P,fr,t,alpha){const pd=propDyn();try{return drawScene0(P,fr,t,alpha)}finally{propUndo(pd)}}
 function drawScene0(P,fr,t,alpha){const f=fk(P),M=boneMats(f);S.renderFr=fr||null;S.dp=P;ctx.save();if(alpha)ctx.globalAlpha=alpha;
   const fl=P.flip??1;if(fl!==1){const hx=f.jp.hip[0];ctx.translate(hx,0);ctx.scale(Math.sign(fl||1)*Math.max(.04,Math.abs(fl)),1);ctx.translate(-hx,0)}
-  if(S.rig.kit)drawKitTurn(P,M,t);else{for(const pc of S.rig.pieces)skinPiece(pc,M);for(const pc of S.rig.pieces)drawPiece(pc);drawFaceParts(M,t);drawFace(f,t);drawBoneProps(M)}
+  if(S.rig.kit)drawKitTurn(P,M,t);else{S._P=P;for(const pc of S.rig.pieces)skinPiece(pc,M);for(const pc of S.rig.pieces)drawPiece(pc);drawFaceParts(M,t);drawFace(f,t);drawBoneProps(M);drawEndHandles()}
   ctx.restore();S.renderFr=null;S.dp=null;return f}
 function render(now){if(!S.frozen)draw(now);requestAnimationFrame(render)}
 function draw(now){
@@ -1366,6 +1407,7 @@ function draw(now){
         const o=PARTS[i].rigid?[ho[0]+off(L[i],hd)[0]*.7,ho[1]+off(L[i],hd)[1]*.7-amp*.25]:i===PK.head?ho:off(L[i],b);
         ctx.drawImage(L[i].c,S.ox+o[0],S.oy+o[1])})}
     else{ctx.drawImage(S.src,S.ox,S.oy);ctx.drawImage(S.ovl,S.ox,S.oy);if(S.cutLabels!==false)drawCutLabels()}
+    if(S.cutPath){const P=S.cutPath.path;if(P.length>1){ctx.save();ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.setLineDash([]);const go=()=>{ctx.beginPath();P.forEach(([x,y],i)=>i?ctx.lineTo(S.ox+x,S.oy+y):ctx.moveTo(S.ox+x,S.oy+y));if(S.cutPath.cut==='lasso')ctx.closePath()};go();ctx.lineWidth=5;ctx.stroke();go();ctx.lineWidth=2.5;ctx.strokeStyle=PARTS[S.cur].col;ctx.setLineDash([8,5]);ctx.stroke();ctx.restore()}}
     if(S.hover&&S.tool==='brush'&&!S.pop){ctx.strokeStyle='#2B2340';ctx.lineWidth=2.5;ctx.setLineDash([6,5]);ctx.beginPath();ctx.arc(S.hover[0],S.hover[1],S.brush,0,2*PI);ctx.stroke();ctx.setLineDash([])}}
   else{
     if(S.thumbFor!=null){S.thumbQ.push(S.thumbFor);S.thumbFor=null}
@@ -1497,7 +1539,8 @@ $('readyBtn').onclick=()=>goStep(3);
 $('cutDoneBtn').onclick=()=>goStep(4);
 $('chipsFace').onclick=$('chipsBody').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;S.cur=+b.dataset.p;if(S.pop){S.pop=false}buildOverlay();syncUI()};
 $('tools').onclick=e=>{const b=e.target.closest('[data-tool]');if(!b)return;S.tool=b.dataset.tool;S.pop=false;syncUI()};
-$('undoBtn').onclick=()=>{if(!S.undo.length){toast('Nothing to undo');return}S.part=S.undo.pop();S.layers=null;buildOverlay();if(S.pop)buildLayers()};
+$('undoBtn').onclick=cutUndo;$('redoBtn').onclick=cutRedo;
+document.addEventListener('keydown',e=>{if(S.mode!=='draw'||S.step!==3||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();if(mod&&k==='z'&&!e.shiftKey){e.preventDefault();cutUndo()}else if(mod&&(k==='y'||k==='z'&&e.shiftKey)){e.preventDefault();cutRedo()}});
 $('popBtn').onclick=()=>{S.pop=!S.pop;if(S.pop)buildLayers();syncUI()};
 $('autoBtn').onclick=()=>{pushUndo();const u=S.undo;const found=autoCut();S.undo=u;buildOverlay();if(S.pop)buildLayers();toast(found?'✨ Cut again, face found!':'✨ Cut again!')};
 $('brush').oninput=e=>S.brush=+e.target.value;
@@ -1535,7 +1578,9 @@ cv.addEventListener('pointerdown',e=>{
       const g=k&&grpOf(k);K.selG=g?g.id:null;K.gBase=null;K.msel=[];K.sel=k;renderTree();updateSel();syncUI();
       if(k){const grp=g?g.m.filter(q=>K.st[q].act>=0):KS[k].bone==='head'&&k==='head'?KSLOTS.filter(x=>x.bone==='head').map(x=>x.k):[k];drag={ks:grp,m0:m,st:grp.map(q=>[K.st[q].x,K.st[q].y])}}}}
   else if(S.step===3){if(S.pop){S.pop=false;syncUI();return}
-    const ix=Math.round(m[0]-S.ox),iy=Math.round(m[1]-S.oy);pushUndo();
+    const ix=Math.round(m[0]-S.ox),iy=Math.round(m[1]-S.oy);
+    if(S.tool==='line'||S.tool==='lasso'){drag={cut:S.tool,path:[[ix,iy]]};S.cutPath=drag;cv.setPointerCapture(e.pointerId);return}
+    pushUndo();
     if(S.tool==='wand'){if(!wand(ix,iy))S.undo.pop();else S.layers=null;buildOverlay()}
     else{paint(ix,iy,ix,iy);S.layers=null;buildOverlay();drag={brush:true,last:[ix,iy]}}}
   else if(S.step===4){if(S.play)stopPlay();const f=fk(S.pose);if((S.pose.flip??1)<0){const hx=f.jp.hip[0];m[0]=hx-(m[0]-hx)}let j=nearest(f.jp,m,40,true);
@@ -1551,10 +1596,11 @@ cv.addEventListener('pointermove',e=>{const m=toL(e);if(drag&&drag.j&&S.step===4
   if(drag.kj){K.joints[drag.kj]=[m[0]+drag.dx,m[1]+drag.dy];K.jman=true;K.jedit=true;return}
   if(drag.hd){const o=K.st[drag.k],c=drag.c;if(drag.hd==='scale'){const d0=Math.hypot(drag.m0[0]-c[0],drag.m0[1]-c[1])||1;o.s=Math.max(.05,drag.s0*Math.hypot(m[0]-c[0],m[1]-c[1])/d0)}else{o.rot=drag.r0+Math.atan2(m[1]-c[1],m[0]-c[0])-Math.atan2(drag.m0[1]-c[1],drag.m0[0]-c[0])}o.manual=true;K.partsDirty=true;updateSel();return}
   if(drag.ks){K.partsDirty=true;drag.ks.forEach((q,i)=>{const o=K.st[q];o.x=drag.st[i][0]+m[0]-drag.m0[0];o.y=drag.st[i][1]+m[1]-drag.m0[1];o.manual=true});return}
+  if(drag.cut){const q=[Math.round(m[0]-S.ox),Math.round(m[1]-S.oy)];if(drag.cut==='line')drag.path[1]=q;else{const l=drag.path[drag.path.length-1];if(Math.hypot(q[0]-l[0],q[1]-l[1])>3)drag.path.push(q)}return}
   if(drag.brush){const ix=Math.round(m[0]-S.ox),iy=Math.round(m[1]-S.oy);paint(drag.last[0],drag.last[1],ix,iy);drag.last=[ix,iy];buildOverlay();return}
   if(S.step===2){S.joints[drag.j]=[Math.max(0,Math.min(LW,m[0]+drag.dx)),Math.max(0,Math.min(LH,m[1]+drag.dy))];S.jver++;return}
   poseDrag(drag,m)});
-const endDrag=()=>{const was=drag;drag=null;if(was&&(was.ks||was.hd)&&!K.selG&&S.mode==='kit'&&S.step===2){const k=was.ks?was.ks[0]:was.k,w=hiddenBehind(k);if(w)toast(`🙈 ${KS[k].n} is behind the ${KS[w.k].n.toLowerCase()}: tap ⏫ To front if you want it on top`);renderLayers()}S.readout=null;cv.style.cursor=S.step===3&&S.mode!=='kit'?'crosshair':'grab';
+const endDrag=()=>{const was=drag;drag=null;if(was&&was.cut){S.cutPath=null;finishCut(was);return}if(was&&(was.ks||was.hd)&&!K.selG&&S.mode==='kit'&&S.step===2){const k=was.ks?was.ks[0]:was.k,w=hiddenBehind(k);if(w)toast(`🙈 ${KS[k].n} is behind the ${KS[w.k].n.toLowerCase()}: tap ⏫ To front if you want it on top`);renderLayers()}S.readout=null;cv.style.cursor=S.step===3&&S.mode!=='kit'?'crosshair':'grab';
   if(was&&S.step===4&&was.j){onEdit(true);if(S.autoNext&&S.fi>=0){addFrame();toast(`📸 Frame ${S.fi} kept · now frame ${S.fi+1}`)}}};
 cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
 cv.addEventListener('pointerleave',()=>S.hover=null);
@@ -2356,10 +2402,10 @@ const ACTIONS={
     sp=mixS(sp,{ulegR:1.6,llegR:-.65,spine:-.2},ch2);sp=mixS(sp,{ulegR:2.0,llegR:2.06,spine:-.56,head:-.16,footR:-.3},ex2);
     return{sp,rx:st.rx+dir*18*(ex1+ex2*.5),face:ex1>.4||ex2>.4?F.kiai:F.fight}}}
 };
-function blendIn(prev,out,m){if(m<1)return;const a=out[0].pose,dOff=a.off.map((v,i)=>normA(prev.off[i]-v)),dx=(prev.rx||0)-(a.rx||0),dy=(prev.ry||0)-(a.ry||0),dr=normA((prev.rot||0)-(a.rot||0)),pa=prev.ank||[0,0],aa=a.ank||[0,0],dk=[pa[0]-aa[0],pa[1]-aa[1]],dyw=(prev.yaw||0)-(a.yaw||0);
+function blendIn(prev,out,m){if(m<1)return;const a=out[0].pose,dOff=a.off.map((v,i)=>normA(prev.off[i]-v)),dx=(prev.rx||0)-(a.rx||0),dy=(prev.ry||0)-(a.ry||0),dr=normA((prev.rot||0)-(a.rot||0)),pa=prev.ank||[0,0],aa=a.ank||[0,0],dk=[0,1,2,3].map(j=>(pa[j]||0)-(aa[j]||0)),dyw=(prev.yaw||0)-(a.yaw||0);
   const sameSide=(prev.flip??1)*(a.flip??1)>0&&(prev.prof||0)===(a.prof||0);
   for(let j=0;j<Math.min(m+1,out.length);j++){const t=j/(m+1),w=1-t*t*(3-2*t),p=out[j].pose;
-    if(sameSide)p.off=p.off.map((v,i)=>v+dOff[i]*w);p.rx=(p.rx||0)+dx*w;p.ry=(p.ry||0)+dy*w;p.rot=(p.rot||0)+dr*w;p.ank=[(p.ank||[0,0])[0]+dk[0]*w,(p.ank||[0,0])[1]+dk[1]*w];p.yaw=(p.yaw||0)+dyw*w}}
+    if(sameSide)p.off=p.off.map((v,i)=>v+dOff[i]*w);p.rx=(p.rx||0)+dx*w;p.ry=(p.ry||0)+dy*w;p.rot=(p.rot||0)+dr*w;p.ank=[0,1,2,3].map(j=>((p.ank||[])[j]||0)+dk[j]*w);p.yaw=(p.yaw||0)+dyw*w}}
 function lastState(){const fr=S.keys[S.keys.length-1],p=fr?fr.pose:S.pose;return{rx:p.rx||0,flip:p.flip??1}}
 function runAction(name){
   if(S.mode!=='kit'||!S.rig||!S.rig.kit){toast('Scene builder works with a parts-kit character');return}
@@ -2441,7 +2487,7 @@ function sampleBuddy(){
 
 applyDims(FMT);goStep(1);
 requestAnimationFrame(render);
-window.WB={dbg:{grpOf:k=>grpOf(k),handleAt:m=>handleAt(m),gHandleAt:m=>gHandleAt(m),slotHit:m=>slotHit(m)},setFormat,get LW(){return LW},S,K,fk,wear,zoneAt,runAction,frameAt,unfreeze:()=>{S.frozen=false;stopPlay()},get MOTIONS(){return MOTIONS},buildKitZip,ingest,goStep,headCut:()=>headCut(),aiJoints,aiSkeleton,useImage:im=>useImage(im)};
+window.WB={dbg:{grpOf:k=>grpOf(k),handleAt:m=>handleAt(m),gHandleAt:m=>gHandleAt(m),slotHit:m=>slotHit(m)},setFormat,get LW(){return LW},S,K,fk,wear,zoneAt,runAction,frameAt,unfreeze:()=>{S.frozen=false;stopPlay()},get MOTIONS(){return MOTIONS},buildKitZip,ingest,goStep,headCut:()=>headCut(),aiJoints,aiSkeleton,finishCut:d=>finishCut(d),cutUndo:()=>cutUndo(),cutRedo:()=>cutRedo(),PK,useImage:im=>useImage(im)};
 
 /* ---- 360° turn: the whole body turns around its middle, the head turns like a ball ---- */
 const TDEPTH={nose:1.25,mouth:1.08,eyeL:1.07,eyeR:1.07,browL:1.08,browR:1.08,glasses:1.12,hair:1.0,head:1};
@@ -2999,6 +3045,18 @@ async function propAdd(src){const w=PWHERE[PR.where];if(!S.rig&&w[2]){toast('Bui
   const def={f:'Extra',k,n:name,bone:w[3],z:PR.where==='head'?26:PR.where==='body'?10.5:(sd?sd.z:20)+.05,from:srcK,prop:{mot:'none',amt:1,spd:1,where:PR.where}};KSLOTS.push(def);KS[k]=def;
   let y=jp[1];if(PR.where==='head'){const ho=K.st.head,hi=ho&&ho.act>=0&&ho.items[ho.act]?ho.items[ho.act].f.img:null;const top=hi?ho.y-hi.height*ho.s*(ho.items[ho.act].k||1)/2:jp[1]-ch*.12;y=top+target*.12;jp[0]=ho?ho.x:jp[0]}K.st[k]={items:[{f:fo,name,k:1}],act:0,last:0,x:jp[0],y,s,s0:s,rot:0,flip:false,flipV:false,manual:true,zo:0,bone:null,gx:jp[0],gy:jp[1]};
   PR.sel={kind:'held',k};kitChanged();renderProps();autoSave(true);toast(`${name} is in the ${w[1].toLowerCase()} (a new puppet layer: it moves with the rig)`)}
+// small turn handles on hands and feet while posing
+function endHandlesOn(){return S.mode==='draw'&&S.step===4&&S.dots&&!S.play&&!S.movieRec&&!S.renderFr&&!S.snapClean&&S.rig&&!S.rig.kit}
+function drawEndHandles(){if(!endHandlesOn())return;for(const pc of S.rig.pieces){if(pc.end==null||!pc.A)continue;const p=affPt(pc.A,pc.tip),q=affPt(pc.A,pc.piv);
+  ctx.save();ctx.strokeStyle='rgba(43,35,64,.5)';ctx.lineWidth=2;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(q[0],q[1]);ctx.lineTo(p[0],p[1]);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle=PARTS[pc.p].col;ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(p[0],p[1],8,0,2*PI);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.font='900 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('↻',p[0],p[1]+.5);ctx.restore()}}
+let eDrag=null;
+cv.addEventListener('pointerdown',e=>{if(!endHandlesOn())return;let m=toL(e);if((S.pose.flip??1)<0){const hx=fk(S.pose).jp.hip[0];m=[hx-(m[0]-hx),m[1]]}
+  for(const pc of S.rig.pieces){if(pc.end==null||!pc.A)continue;const p=affPt(pc.A,pc.tip);if(Math.hypot(m[0]-p[0],m[1]-p[1])<16/(V.z||1)){const q=affPt(pc.A,pc.piv);S.pose.ank=[0,1,2,3].map(j=>(S.pose.ank||[])[j]||0);
+    eDrag={pc,q,a0:S.pose.ank[pc.end],g0:Math.atan2(m[1]-q[1],m[0]-q[0])};if(S.play)stopPlay();cv.setPointerCapture(e.pointerId);e.stopImmediatePropagation();e.preventDefault();return}}},{capture:true});
+cv.addEventListener('pointermove',e=>{if(!eDrag)return;let m=toL(e);if((S.pose.flip??1)<0){const hx=fk(S.pose).jp.hip[0];m=[hx-(m[0]-hx),m[1]]}const g=Math.atan2(m[1]-eDrag.q[1],m[0]-eDrag.q[0]);
+  S.pose.ank[eDrag.pc.end]=Math.max(-1.7,Math.min(1.7,eDrag.a0+normA(g-eDrag.g0)));e.stopImmediatePropagation()},{capture:true});
+addEventListener('pointerup',()=>{if(eDrag){eDrag=null;onEdit(true)}},{capture:true});
 // props held by a picture puppet: they ride on a bone (hand, head, body, foot)
 function drawBoneProps(M){const P=S.props;if(!P||!P.length)return;const g=Math.max(0,CH&&CH.gi||S.fi);
   for(const p of P){if(!p.bone)continue;if(p.from!=null&&g<p.from||p.to!=null&&g>p.to)continue;const f=PF[p.fid],m=M[BI[p.bone]];if(!f||!f.img||!m)continue;const im=f.img,h=p.h,w=h*im.width/im.height;
