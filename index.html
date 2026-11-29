@@ -2015,7 +2015,12 @@ $('sayBtn').onclick=()=>{const txt=$('sayTxt').value.trim()||'Hello friends! Wel
   try{if(window.speechSynthesis){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.rate=.95;speechSynthesis.speak(u)}}catch(e){}};
 /* ---------- AI sorting: Claude looks at each picture and files it ---------- */
 let SAMPLE;
-async function getSample(){if(SAMPLE!==undefined)return SAMPLE;try{SAMPLE=window.claude&&window.claude.use?await window.claude.use('sample'):null}catch(e){SAMPLE=null}return SAMPLE}
+// AI that looks at pictures: inside the old Claude page it used Claude directly; on the website it goes through /api/ai (Vercel AI Gateway)
+const toDataURLAI=b=>new Promise((res,rej)=>{if(typeof b==="string")return res(b);const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)});
+const SITE_AI={async limits(){return{images:true}},async json(prompt,opts={}){const images=await Promise.all((opts.images||[]).map(toDataURLAI));
+  const r=await fetch('api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,images})});const j=await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error(j.error||'AI failed');e.code=j.code==='rate_limited'?'rate_limited':j.code||'failed';throw e}return j.data}};
+async function getSample(){if(SAMPLE!==undefined)return SAMPLE;try{SAMPLE=window.claude&&window.claude.use?await window.claude.use('sample'):null}catch(e){SAMPLE=null}if(!SAMPLE&&location.protocol.startsWith('http'))SAMPLE=SITE_AI;return SAMPLE}
 async function sheetFor(files){
   const T=220,cols=5,rows=Math.ceil(files.length/cols),c=document.createElement('canvas');c.width=cols*T;c.height=rows*T;const g=c.getContext('2d');
   g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
@@ -2061,7 +2066,7 @@ async function aiSort(files){
       const out=await sample.json(AIPROMPT(batch.length),{images:[await sheetFor(batch)],modelTier:'default'});
       const arr=out&&Array.isArray(out.items)?out.items:Array.isArray(out)?out:[];
       arr.forEach(r=>{const f=batch[(r.n|0)-1];if(f)res.push({f,part:String(r.part||'').toLowerCase().replace(/[\s-]+/g,'_'),variant:r.variant?String(r.variant).toLowerCase():null,side:r.side?String(r.side).toLowerCase():null})})}
-  }catch(e){K.aiBusy=false;renderTree();toast(e&&e.code==='rate_limited'?'🤖 Busy right now: try “Sort with AI” again in a minute':e&&e.code==='not_granted'?'🤖 AI sorting was not allowed: drag the pictures in by hand':'🤖 AI sorting stopped: drag the rest in by hand');if(!res.length)return}
+  }catch(e){K.aiBusy=false;renderTree();toast(e&&e.code==='rate_limited'?'🤖 Busy right now: try “Sort with AI” again in a minute':e&&e.code==='no_credits'?'🤖 The free AI credits for this month are used up: drag the pictures in by hand':e&&e.code==='no_token'?'🤖 AI is not switched on for this site yet: drag the pictures in by hand':e&&e.code==='not_granted'?'🤖 AI sorting was not allowed: drag the pictures in by hand':'🤖 AI sorting stopped: drag the rest in by hand');if(!res.length)return}
   pushHist();const n=applyAI(res);K.aiBusy=false;K.aiMsg='';autoArrange();renderTree();updateSel();
   const left=K.files.filter(inTray).length;toast(`🤖 AI put ${n} pictures in folders${left?` · ${left} extras left in New files`:''}!`);
 }
