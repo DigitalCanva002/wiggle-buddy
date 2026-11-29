@@ -1107,7 +1107,7 @@ function buildRig(){
     const nv=uv.length/2,rp=new Float32Array(nv*2),wi=new Int8Array(nv*4),wv=new Float32Array(nv*4);
     for(let v=0;v<nv;v++){const x=uv[v*2]+S.ox,y=uv[v*2+1]+S.oy;rp[v*2]=x;rp[v*2+1]=y;weights(P.k,x,y).forEach(([bi,ww],k)=>{wi[v*4+k]=bi;wv[v*4+k]=ww})}
     pieces.push({p,z:P.z,img:L.c,uv:new Float32Array(uv),rp,wi,wv,tris:new Uint32Array(tris),nv,def:new Float32Array(nv*2)})}
-  if(!S.meshLimbs)makeSolid(pieces,J,bones);
+  if(!S.meshLimbs){makeSolid(pieces,J,bones);if(S.bendy!==false)makeBendy(pieces,J)}
   pieces.sort((a,b)=>a.z-b.z);
   const hx=Math.round(J.head[0]-S.ox),hy=Math.round(J.head[1]-S.oy);let R=0,G=0,B=0,n=0;
   for(let y=hy-6;y<=hy+6;y++)for(let x=hx-6;x<=hx+6;x++){if(x<0||y<0||x>=w||y>=h)continue;const k=(y*w+x)*4;if(S.srcData[k+3]>200){R+=S.srcData[k];G+=S.srcData[k+1];B+=S.srcData[k+2];n++}}
@@ -1118,6 +1118,50 @@ function buildRig(){
 }
 
 /* ---------- solid pieces with round joint caps (paper cut-out style): bends stay closed, nothing tears ---------- */
+
+/* ---------- bendy arms and legs: one continuous piece per arm/leg on a fine mesh, smooth elbow and knee (no visible cut) ---------- */
+function makeBendy(pieces,J){
+  for(const [up,lo,jn,ja,jb] of [['uarmL','larmL','elbowL','shoulderL','handL'],['uarmR','larmR','elbowR','shoulderR','handR'],['ulegL','llegL','kneeL','hipL','footL'],['ulegR','llegR','kneeR','hipR','footR']]){
+    const iu=pieces.findIndex(q=>q.solid&&q.p===PK[up]),il=pieces.findIndex(q=>q.solid&&q.p===PK[lo]);if(iu<0||il<0)continue;
+    const U=pieces[iu],Lo=pieces[il],x0=Math.min(U.sx,Lo.sx),y0=Math.min(U.sy,Lo.sy),x1=Math.max(U.sx+U.sw,Lo.sx+Lo.sw),y1=Math.max(U.sy+U.sh,Lo.sy+Lo.sh),cw=Math.ceil(x1-x0),ch=Math.ceil(y1-y0);
+    const c=document.createElement('canvas');c.width=cw;c.height=ch;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(U.simg,U.sx-x0,U.sy-y0);g.drawImage(Lo.simg,Lo.sx-x0,Lo.sy-y0);
+    const A=J[ja],B=J[jn],C=J[jb],l1=dist(A,B)||1,l2=dist(B,C)||1;let nx=(B[0]-A[0])/l1+(C[0]-B[0])/l2,ny=(B[1]-A[1])/l1+(C[1]-B[1])/l2;const nl=Math.hypot(nx,ny);if(nl<.2){nx=(C[0]-B[0])/l2;ny=(C[1]-B[1])/l2}else{nx/=nl;ny/=nl}
+    // limb thickness at the joint sets how wide the soft bend is
+    const al=g.getImageData(0,0,cw,ch).data;let th=0;for(const sg of [1,-1])for(let k=1;k<80;k++){const x=Math.round(B[0]-x0-ny*k*sg),y=Math.round(B[1]-y0+nx*k*sg);if(x<0||y<0||x>=cw||y>=ch||al[(y*cw+x)*4+3]<60)break;th++}
+    const zone=Math.max(4,Math.min(.45*Math.min(l1,l2),th*.55));
+    // mesh: small cells only where the picture has paint
+    const cell=Math.max(3,Math.round(Math.min(cw,ch)/40)),gx=Math.ceil(cw/cell)+1,gy=Math.ceil(ch/cell)+1,vid=new Int32Array(gx*gy).fill(-1),P=[],T=[],Wt=[];
+    const paint=(cx,cy)=>{for(let y=Math.max(0,cy*cell-cell);y<Math.min(ch,cy*cell+2*cell);y+=2)for(let x=Math.max(0,cx*cell-cell);x<Math.min(cw,cx*cell+2*cell);x+=2)if(al[(y*cw+x)*4+3]>8)return true;return false};
+    const V=(i,j)=>{const k=j*gx+i;if(vid[k]<0){vid[k]=P.length/2;const X=x0+i*cell,Y=y0+j*cell;P.push(X,Y);const d=(X-B[0])*nx+(Y-B[1])*ny,t=Math.max(0,Math.min(1,(d+zone)/(2*zone)));Wt.push(t*t*(3-2*t))}return vid[k]};
+    for(let j=0;j<gy-1;j++)for(let i=0;i<gx-1;i++){if(!paint(i,j))continue;const a=V(i,j),b=V(i+1,j),c2=V(i,j+1),d=V(i+1,j+1);T.push(a,b,d,a,d,c2)}
+    const bend={solid:true,bendy:true,p:U.p,z:Math.max(U.z,Lo.z),bi:U.bi,bc:Lo.bi,simg:c,sx:x0,sy:y0,sw:cw,sh:ch,P:new Float32Array(P),W:new Float32Array(Wt),T:new Uint16Array(T),
+      Q:new Float32Array(P.length),def:new Float32Array(8),nv:4,parts:[U,Lo]};
+    if(P.length/2>65000)continue;pieces.splice(Math.max(iu,il),1);pieces.splice(Math.min(iu,il),1);pieces.push(bend)}}
+// tiny WebGL helper that draws one textured mesh
+const BG3={};
+function bendGL(){if(BG3.ok!==undefined)return BG3.ok;try{const c=document.createElement('canvas'),gl=c.getContext('webgl',{premultipliedAlpha:true,alpha:true,antialias:true});if(!gl)throw 0;
+    const sh=(t,src)=>{const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(o);return o};
+    const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 p;attribute vec2 uv;uniform vec4 R;varying vec2 v;void main(){v=uv;gl_Position=vec4((p.x-R.x)/R.z*2.0-1.0,1.0-(p.y-R.y)/R.w*2.0,0.0,1.0);}'));
+    gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,'precision mediump float;varying vec2 v;uniform sampler2D tx;void main(){gl_FragColor=texture2D(tx,v);}'));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw 0;
+    Object.assign(BG3,{c,gl,pr,bp:gl.createBuffer(),bu:gl.createBuffer(),bi:gl.createBuffer(),lp:gl.getAttribLocation(pr,'p'),lu:gl.getAttribLocation(pr,'uv'),lR:gl.getUniformLocation(pr,'R'),tex:new WeakMap(),ok:true});
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);return true}catch(e){console.warn('bend gl',e);return BG3.ok=false}}
+function skinBendy(pc,M){const a=M[pc.bi],b=M[pc.bc],P=pc.P,Q=pc.Q,W=pc.W;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(let i=0,n=P.length/2;i<n;i++){const X=P[2*i],Y=P[2*i+1],w=W[i];
+    const ax=a[0]*(X-a[2])-a[1]*(Y-a[3])+a[4],ay=a[1]*(X-a[2])+a[0]*(Y-a[3])+a[5],bx=b[0]*(X-b[2])-b[1]*(Y-b[3])+b[4],by=b[1]*(X-b[2])+b[0]*(Y-b[3])+b[5];
+    const x=ax+(bx-ax)*w,y=ay+(by-ay)*w;Q[2*i]=x;Q[2*i+1]=y;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+  pc.bb=[x0-2,y0-2,x1+2,y1+2];const d=pc.def;d[0]=x0;d[1]=y0;d[2]=x1;d[3]=y0;d[4]=x1;d[5]=y1;d[6]=x0;d[7]=y1}
+function drawBendy(pc){if(!bendGL()){for(const q of pc.parts){skinPiece(q,S._M);drawPiece(q)}return}
+  const {gl,c}=BG3,T=ctx.getTransform(),sc=Math.min(3,Math.max(1,Math.hypot(T.a,T.b))),[x0,y0,x1,y1]=pc.bb,bw=x1-x0,bh=y1-y0;if(bw<=0||bh<=0)return;
+  const W=Math.min(2048,Math.ceil(bw*sc)),H=Math.min(2048,Math.ceil(bh*sc));if(c.width!==W||c.height!==H){c.width=W;c.height=H}
+  gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(BG3.pr);
+  let tx=BG3.tex.get(pc.simg);if(!tx){tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pc.simg);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);BG3.tex.set(pc.simg,tx)}
+  else gl.bindTexture(gl.TEXTURE_2D,tx);
+  if(!pc.UV){const U=new Float32Array(pc.P.length);for(let i=0;i<U.length;i+=2){U[i]=(pc.P[i]-pc.sx)/pc.sw;U[i+1]=(pc.P[i+1]-pc.sy)/pc.sh}pc.UV=U}
+  gl.bindBuffer(gl.ARRAY_BUFFER,BG3.bp);gl.bufferData(gl.ARRAY_BUFFER,pc.Q,gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(BG3.lp);gl.vertexAttribPointer(BG3.lp,2,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,BG3.bu);gl.bufferData(gl.ARRAY_BUFFER,pc.UV,gl.STATIC_DRAW);gl.enableVertexAttribArray(BG3.lu);gl.vertexAttribPointer(BG3.lu,2,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,BG3.bi);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,pc.T,gl.STATIC_DRAW);gl.uniform4f(BG3.lR,x0,y0,bw,bh);
+  gl.drawElements(gl.TRIANGLES,pc.T.length,gl.UNSIGNED_SHORT,0);ctx.drawImage(c,0,0,W,H,x0,y0,bw,bh)}
 function fillHoles(o,hole,w,h){let left=0;for(let i=0;i<w*h;i++)if(hole[i])left++;
   for(const skipDark of [true,false]){let guard=0;while(left&&guard++<400){const nx=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(!hole[i])continue;let r=0,g=0,b=0,n=0;
       for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=w||Y>=h)continue;const j=Y*w+X;if(hole[j]||o[j*4+3]<200||skipDark&&o[j*4]+o[j*4+1]+o[j*4+2]<240)continue;r+=o[j*4];g+=o[j*4+1];b+=o[j*4+2];n++}
@@ -1126,7 +1170,10 @@ function fillHoles(o,hole,w,h){let left=0;for(let i=0;i<w*h;i++)if(hole[i])left+
 function makeSolid(pieces,J,bones){
   const {w,h,part,srcData:d,alpha}=S,N=w*h,headBits=new Set([PK.head,PK.hair,PK.eyes,PK.mouth]);
   const owns=(p,q)=>p===PK.head?headBits.has(q):q===p,faceOwn=q=>q===PK.eyes&&S.layers&&S.layers[PK.eyes]||q===PK.mouth&&S.layers&&S.layers[PK.mouth];
-  for(const pc of pieces){const P=PARTS[pc.p];if(pc.p===PK.body)continue;
+  // body: the chest/belly behind the arms gets painted back in, so a lifted arm leaves clothes behind, not a hole
+  const under=new Uint8Array(N);{const xs=[J.shoulderL[0],J.shoulderR[0],J.hipL[0],J.hipR[0]].map(v=>v-S.ox),xa=Math.min(...xs),xb=Math.max(...xs),ya=J.neck[1]-S.oy,yb=Math.max(J.hipL[1],J.hipR[1])-S.oy,arms=new Set([PK.uarmL,PK.uarmR,PK.larmL,PK.larmR]);
+    for(let y=Math.max(0,Math.floor(ya));y<=Math.min(h-1,yb);y++)for(let x=Math.max(0,Math.floor(xa));x<=Math.min(w-1,xb);x++){const i=y*w+x;if(arms.has(part[i]))under[i]=1}}
+  for(const pc of pieces){const P=PARTS[pc.p];
     const bi=BI[P.bone],caps=[];
     for(const [jn,Pp,Cc] of JOINTDEF){if(Pp!==P.k&&Cc!==P.k)continue;const pa=PK[Pp],ch=PK[Cc],jx=J[jn][0]-S.ox,jy=J[jn][1]-S.oy;
       // radius = how far the limb reaches around the joint before leaving the drawing
@@ -1136,11 +1183,12 @@ function makeSolid(pieces,J,bones){
     // copy own pixels + cap pixels into a small canvas
     let x0=w,y0=h,x1=-1,y1=-1;const inCap=(x,y,q)=>{for(const [cx,cy,rr,pa,ch] of caps)if((x-cx)**2+(y-cy)**2<=rr*rr&&(owns(pa,q)||owns(ch,q)))return true;return false};
     const take=new Uint8Array(N);
-    for(let i=0;i<N;i++){if(alpha[i]<=24)continue;const q=part[i];const x=i%w,y=i/w|0;if(owns(pc.p,q)||inCap(x,y,q)){take[i]=1;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+    for(let i=0;i<N;i++){if(alpha[i]<=24)continue;const q=part[i];const x=i%w,y=i/w|0;if(owns(pc.p,q)||inCap(x,y,q)||pc.p===PK.body&&under[i]){take[i]=1;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
     if(x1<0)continue;const cw=x1-x0+1,ch=y1-y0+1,c=document.createElement('canvas');c.width=cw;c.height=ch;
     const src=pc.img.getContext('2d').getImageData(x0,y0,cw,ch).data,g=c.getContext('2d'),id=g.createImageData(cw,ch),o=id.data;
     for(let y=0;y<ch;y++)for(let x=0;x<cw;x++){const i=(y+y0)*w+x+x0;if(!take[i])continue;const k=i*4,kk=(y*cw+x)*4;
       if(src[kk+3]){o[kk]=src[kk];o[kk+1]=src[kk+1];o[kk+2]=src[kk+2];o[kk+3]=src[kk+3]}else{o[kk]=d[k];o[kk+1]=d[k+1];o[kk+2]=d[k+2];o[kk+3]=d[k+3]}}
+    if(pc.p===PK.body){const hole=new Uint8Array(cw*ch);let any=0;for(let y=0;y<ch;y++)for(let x=0;x<cw;x++){const i=(y+y0)*w+x+x0;if(take[i]&&under[i]&&!inCap(x+x0,y+y0,part[i])){hole[y*cw+x]=1;any=1}}if(any)fillHoles(o,hole,cw,ch)}
     if(pc.p===PK.head){const hole=new Uint8Array(cw*ch);let any=0;for(let y=0;y<ch;y++)for(let x=0;x<cw;x++){const i=(y+y0)*w+x+x0;if(take[i]&&faceOwn(part[i])){hole[y*cw+x]=1;any=1}}
       if(any){// grow a 2px ring so outlines of the eyes go too, then fill from the edges inward with nearby skin
         const h2=hole.slice();for(let y=0;y<ch;y++)for(let x=0;x<cw;x++)if(hole[y*cw+x])for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<cw&&Y<ch&&o[(Y*cw+X)*4+3]>200)h2[Y*cw+X]=1}
@@ -1156,6 +1204,7 @@ function fk(P){
 }
 const boneMats=f=>BONES.map((b,i)=>{const d=f.wa[i]-S.rig.bones[i].wr;return[Math.cos(d),Math.sin(d),S.rig.restS[i][0],S.rig.restS[i][1],f.s[i][0],f.s[i][1],d]});
 function skinPiece(pc,M){
+  if(pc.bendy){S._M=M;skinBendy(pc,M);return}
   if(pc.solid){const m=M[pc.bi],c=[[pc.sx,pc.sy],[pc.sx+pc.sw,pc.sy],[pc.sx+pc.sw,pc.sy+pc.sh],[pc.sx,pc.sy+pc.sh]];
     c.forEach(([px,py],k)=>{const dx=px-m[2],dy=py-m[3];pc.def[k*2]=m[0]*dx-m[1]*dy+m[4];pc.def[k*2+1]=m[1]*dx+m[0]*dy+m[5]});pc.M=m;return}
   for(let v=0;v<pc.nv;v++){const px=pc.rp[v*2],py=pc.rp[v*2+1];let x=0,y=0;
@@ -1163,6 +1212,7 @@ function skinPiece(pc,M){
     pc.def[v*2]=x;pc.def[v*2+1]=y}
 }
 function drawPiece(pc){
+  if(pc.bendy){drawBendy(pc);return}
   if(pc.solid){const m=pc.M;if(!m)return;ctx.save();ctx.transform(m[0],m[1],-m[1],m[0],m[4]-(m[0]*m[2]-m[1]*m[3]),m[5]-(m[1]*m[2]+m[0]*m[3]));ctx.drawImage(pc.simg,pc.sx,pc.sy);ctx.restore();return}
   const img=pc.img,d=pc.def,uv=pc.uv,T=pc.tris,IW=img.width,IH=img.height;
   for(let k=0;k<T.length;k+=3){
