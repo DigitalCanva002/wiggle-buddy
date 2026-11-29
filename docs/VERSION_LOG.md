@@ -319,3 +319,4 @@ Built from Version 6 (V6 stays frozen in v6_2026-11-27/, last live V6 = 17958080
 - Fixed: the timeline (frames) was hidden in Animate for one-picture puppets; it now shows below the stage for every puppet.
 - Lights, Camera, VFX and Props now work for one-picture puppets too (they were switched off). Held props (hand, head, body, foot) ride on the picture puppet's bones.
 - Fixed: in Pick, Parts and Skeleton the folders and options now stay open beside the stage (they were floating and hiding when you touched the stage, which broke dragging parts in). Floating panels start from Animate.
+- Emotions (Happy, Sad, Wow, Grr, Sleepy, Silly) now reshape the character's OWN eyes and mouth instead of painting generic cartoon ones on top. The whole eye (white + outline) is one piece and the skin behind eyes/mouth is filled in, so blinking and closed eyes leave nothing behind.

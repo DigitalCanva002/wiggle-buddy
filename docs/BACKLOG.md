@@ -15,3 +15,8 @@
 5. One more new section — user will explain after the layout work.
 
 - Voice track: a 🎤 row in the bottom timeline, under the frames, to add your voiceover and line up mouth moves and actions with it (owner idea, 29 Nov).
+
+## Next (owner choices, 29 Nov)
+- Guided wizard for making a character: 1 Add picture(s) → 2 AI cuts + places dots → 3 quick check screen → 4 Animate. Works for one or many characters.
+- Animate: ready moves library (walk, run, jump, wave, dance, sit, talk) per character; blocks timeline (drag/stretch moves); characters interact (walk to, look at, hand-shake); voice + lip sync.
+- Parts flow: emotions without extra face pictures (reshape the face parts that are there).
