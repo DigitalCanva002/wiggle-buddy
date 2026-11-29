@@ -2066,7 +2066,7 @@ async function aiSort(files){
       const out=await sample.json(AIPROMPT(batch.length),{images:[await sheetFor(batch)],modelTier:'default'});
       const arr=out&&Array.isArray(out.items)?out.items:Array.isArray(out)?out:[];
       arr.forEach(r=>{const f=batch[(r.n|0)-1];if(f)res.push({f,part:String(r.part||'').toLowerCase().replace(/[\s-]+/g,'_'),variant:r.variant?String(r.variant).toLowerCase():null,side:r.side?String(r.side).toLowerCase():null})})}
-  }catch(e){K.aiBusy=false;renderTree();toast(e&&e.code==='rate_limited'?'🤖 Busy right now: try “Sort with AI” again in a minute':e&&e.code==='no_credits'?'🤖 The free AI credits for this month are used up: drag the pictures in by hand':e&&e.code==='no_token'?'🤖 AI is not switched on for this site yet: drag the pictures in by hand':e&&e.code==='not_granted'?'🤖 AI sorting was not allowed: drag the pictures in by hand':'🤖 AI sorting stopped: drag the rest in by hand');if(!res.length)return}
+  }catch(e){K.aiBusy=false;renderTree();toast(e&&e.code==='rate_limited'?'🤖 Busy right now: try “Sort with AI” again in a minute':e&&e.code==='needs_card'?'🤖 AI sorting is not switched on yet: the site owner needs to unlock the free AI credits in Vercel (one time). Drag the pictures in by hand for now':e&&e.code==='no_credits'?'🤖 The free AI credits for this month are used up: drag the pictures in by hand':e&&e.code==='no_token'?'🤖 AI is not switched on for this site yet: drag the pictures in by hand':e&&e.code==='not_granted'?'🤖 AI sorting was not allowed: drag the pictures in by hand':'🤖 AI sorting stopped: drag the rest in by hand');if(!res.length)return}
   pushHist();const n=applyAI(res);K.aiBusy=false;K.aiMsg='';autoArrange();renderTree();updateSel();
   const left=K.files.filter(inTray).length;toast(`🤖 AI put ${n} pictures in folders${left?` · ${left} extras left in New files`:''}!`);
 }
@@ -2494,7 +2494,7 @@ function sampleBuddy(){
 
 applyDims(FMT);goStep(1);
 requestAnimationFrame(render);
-window.WB={dbg:{grpOf:k=>grpOf(k),handleAt:m=>handleAt(m),gHandleAt:m=>gHandleAt(m),slotHit:m=>slotHit(m)},setFormat,get LW(){return LW},S,K,fk,wear,zoneAt,runAction,frameAt,unfreeze:()=>{S.frozen=false;stopPlay()},get MOTIONS(){return MOTIONS},buildKitZip,ingest,goStep,headCut:()=>headCut(),aiJoints,aiSkeleton,finishCut:d=>finishCut(d),cutUndo:()=>cutUndo(),cutRedo:()=>cutRedo(),PK,useImage:im=>useImage(im)};
+window.WB={dbg:{grpOf:k=>grpOf(k),handleAt:m=>handleAt(m),gHandleAt:m=>gHandleAt(m),slotHit:m=>slotHit(m)},setFormat,get LW(){return LW},S,K,fk,wear,zoneAt,runAction,frameAt,unfreeze:()=>{S.frozen=false;stopPlay()},get MOTIONS(){return MOTIONS},buildKitZip,ingest,goStep,headCut:()=>headCut(),aiJoints,aiSkeleton,finishCut:d=>finishCut(d),loadQD:()=>loadQD(),cutOpen:f=>cutOpen(f),cutUndo:()=>cutUndo(),cutRedo:()=>cutRedo(),PK,useImage:im=>useImage(im)};
 
 /* ---- 360° turn: the whole body turns around its middle, the head turns like a ball ---- */
 const TDEPTH={nose:1.25,mouth:1.08,eyeL:1.07,eyeR:1.07,browL:1.08,browR:1.08,glasses:1.12,hair:1.0,head:1};
@@ -3186,7 +3186,7 @@ async function cutAll(){const list=K.files.filter(inTray).filter(hasBgCorners);i
 
 
 /* ================= V8: ✏️ draw pad — pencil, marker, brush, eraser, fill, move/size; 🤖 "what did I draw?" (Quick, Draw! model, in the browser) ================= */
-const DRW={W:1024,H:1024,tool:'pencil',col:'#2b2340',size:8,hist:[],redo:[],strokes:[],cur:null,busy:false,sess:null,labels:null,guess:[],tf:{x:0,y:0,s:1,r:0},base:null,gallery:[]};
+const DRW={gv:0,W:1024,H:1024,tool:'pencil',col:'#2b2340',size:8,hist:[],redo:[],strokes:[],cur:null,busy:false,sess:null,labels:null,guess:[],tf:{x:0,y:0,s:1,r:0},base:null,gallery:[]};
 const dpCv=$('dpCv'),dpX=dpCv.getContext('2d',{willReadFrequently:true}),dpTmp=document.createElement('canvas');dpTmp.width=DRW.W;dpTmp.height=DRW.H;const dpT=dpTmp.getContext('2d');
 const DCOL=['#2b2340','#ffffff','#e63946','#ff8c42','#ffd84a','#7bd389','#2a9d8f','#3a86ff','#9b5de5','#f15bb5','#8d5524','#c68642','#f1c27d','#7f7f7f'];
 const DGEMO={umbrella:'☂️',apple:'🍎',banana:'🍌',car:'🚗',tree:'🌳','palm tree':'🌴',house:'🏠',sun:'☀️',cat:'🐱',dog:'🐶',fish:'🐟',flower:'🌸',star:'⭐',cloud:'☁️',moon:'🌙','soccer ball':'⚽',basketball:'🏀',bicycle:'🚲',airplane:'✈️',bird:'🐦',book:'📕',
@@ -3245,11 +3245,20 @@ async function loadQD(){if(DRW.sess)return DRW.sess;await u2sess().catch(()=>{})
   DRW.labels=await (await fetch('lib/quickdraw_labels.json')).json();return DRW.sess=await ort.InferenceSession.create(u.subarray(o,st+size),{executionProviders:['wasm']})}
 let dpGT=null;function dpGuessSoon(){clearTimeout(dpGT);dpGT=setTimeout(dpGuess,350)}
 async function dpGuess(){const S_=DRW.strokes.filter(s=>s.pts.length);if(!S_.length){DRW.guess=[];dpGuessUI();return}let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const s of S_)for(const[x,y]of s.pts){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}
-  const side=Math.max(x1-x0,y1-y0,20)*1.2,cx=(x0+x1)/2,cy=(y0+y1)/2,R=112,c=document.createElement('canvas');c.width=c.height=R;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,R,R);g.strokeStyle='#fff';g.lineCap=g.lineJoin='round';g.lineWidth=R*2.2/28;
-  for(const s of S_){g.beginPath();s.pts.forEach(([x,y],i)=>{const X=(x-cx)/side*R+R/2,Y=(y-cy)/side*R+R/2;i?g.lineTo(X,Y):g.moveTo(X,Y)});if(s.pts.length===1){const[x,y]=s.pts[0];g.lineTo((x-cx)/side*R+R/2+.1,(y-cy)/side*R+R/2)}g.stroke()}
-  const c2=document.createElement('canvas');c2.width=c2.height=28;const g2=c2.getContext('2d',{willReadFrequently:true});g2.imageSmoothingQuality='high';g2.drawImage(c,0,0,28,28);const d=g2.getImageData(0,0,28,28).data,X=new Float32Array(784);for(let i=0;i<784;i++)X[i]=d[i*4]/255;
-  try{const s=await loadQD(),out=await s.run({pixel_values:new ort.Tensor('float32',X,[1,1,28,28])}),L=out.logits.data,mx=Math.max(...L);let sum=0;const ex=Array.from(L,v=>{const e=Math.exp(v-mx);sum+=e;return e});
-    DRW.guess=ex.map((e,i)=>[i,e/sum]).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([i,p])=>({n:DRW.labels[i],p}))}catch(e){console.warn('qd',e);DRW.guess=[{n:'(the guesser could not start here)',p:0}]}dpGuessUI()}
+  // the small guesser is unsure of line thickness and margins, so it looks at the drawing 6 ways and averages
+  const R=112,cx=(x0+x1)/2,cy=(y0+y1)/2,ver=++DRW.gv;
+  try{const s=await loadQD(),acc=new Float64Array(DRW.labels.length);const V=[[1.5,1.05],[1.5,1.2],[2.2,1.05],[2.2,1.2],[3,1.05],[3,1.2]];
+    for(const [lw,mg] of V){const side=Math.max(x1-x0,y1-y0,20)*mg,c=document.createElement('canvas');c.width=c.height=R;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,R,R);g.strokeStyle='#fff';g.lineCap=g.lineJoin='round';g.lineWidth=R*lw/28;
+      for(const st of S_){g.beginPath();st.pts.forEach(([x,y],i)=>{const X=(x-cx)/side*R+R/2,Y=(y-cy)/side*R+R/2;i?g.lineTo(X,Y):g.moveTo(X,Y)});if(st.pts.length===1){const[x,y]=st.pts[0];g.lineTo((x-cx)/side*R+R/2+.1,(y-cy)/side*R+R/2)}g.stroke()}
+      const c2=document.createElement('canvas');c2.width=c2.height=28;const g2=c2.getContext('2d',{willReadFrequently:true});g2.imageSmoothingQuality='high';g2.drawImage(c,0,0,28,28);const d=g2.getImageData(0,0,28,28).data,X=new Float32Array(784);for(let i=0;i<784;i++)X[i]=d[i*4]/255;
+      const out=await s.run({pixel_values:new ort.Tensor('float32',X,[1,1,28,28])}),L=out.logits.data,mx=Math.max(...L);let sum=0;const ex=Array.from(L,v=>{const e=Math.exp(v-mx);sum+=e;return e});ex.forEach((e,i)=>acc[i]+=e/sum/V.length)}
+    if(ver!==DRW.gv)return;DRW.guess=Array.from(acc,(p,i)=>[i,p]).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([i,p])=>({n:DRW.labels[i],p}))}catch(e){console.warn('qd',e);DRW.guess=[{n:'(the guesser could not start here)',p:0}]}dpGuessUI();dpAskAI(ver)}
+// when the website AI is switched on, it looks at the coloured drawing too and usually knows better
+async function dpAskAI(ver){if(DRW.aiOff||!location.protocol.startsWith('http')||window.claude)return;clearTimeout(DRW.aiT);DRW.aiT=setTimeout(async()=>{if(ver!==DRW.gv)return;
+  try{const c=document.createElement('canvas');c.width=c.height=384;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,384,384);g.drawImage(dpCv,0,0,384,384);
+    const r=await SITE_AI.json('This is a child\'s drawing. What object is it? Answer JSON only: {"guesses":["word","word","word"]} with up to 3 short everyday English nouns, best first.',{images:[c.toDataURL('image/png')]});
+    if(ver!==DRW.gv||!r||!Array.isArray(r.guesses))return;const old=DRW.guess.slice();DRW.guess=r.guesses.slice(0,3).map((n,i)=>({n:String(n).toLowerCase(),p:.9-i*.2,ai:1}));
+    for(const q of old)if(DRW.guess.length<4&&!DRW.guess.some(x=>x.n===q.n))DRW.guess.push(q);dpGuessUI()}catch(e){if(['needs_card','no_token','no_credits'].includes(e.code))DRW.aiOff=true}},1200)}
 function dpGuessUI(){const G=DRW.guess||[];$('dpGuess').innerHTML=G.length?'<div class="tiny">🤖 Looks like… tap one to make it neat ✨</div><div class="row">'+G.map((g,i)=>`<button class="mini wide${i?'':' on'}" data-g="${esc(g.n)}">${DGEMO[g.n]||'🏷️'} ${esc(g.n)} ${g.p?Math.round(g.p*100)+'%':''}</button>`).join('')+'</div>':'<span class="tiny">🤖 Start drawing: I will guess what it is.</span>'}
 $('dpGuess').onclick=async e=>{const b=e.target.closest('[data-g]');if(!b)return;const n=b.dataset.g,em=DGEMO[n];DRW.name=n;
   if(!em){toast(`🏷️ Named it “${n}”`);return}try{const f=await emojiFile(em);dpPush();dpX.save();dpX.setTransform(1,0,0,1,0,0);dpX.clearRect(0,0,DRW.W,DRW.H);const k=Math.min(DRW.W*.8/f.img.width,DRW.H*.8/f.img.height);dpX.drawImage(f.img,(DRW.W-f.img.width*k)/2,(DRW.H-f.img.height*k)/2,f.img.width*k,f.img.height*k);dpX.restore();DRW.strokes=[];toast(`✨ Your ${n} is made neat! (↩️ Undo brings your drawing back)`)}catch(x){toast('⚠️ '+x.message)}};

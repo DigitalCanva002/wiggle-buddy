@@ -45,6 +45,6 @@ module.exports = async (req, res) => {
       last = { status: 502, model, error: 'answer was not JSON' };
     } catch (e) { last = { status: 502, model, error: String(e && e.message || e) }; }
   }
-  const code = last && (last.status === 402 || /credit|balance|payment/i.test(last.error)) ? 'no_credits' : last && last.status === 429 ? 'rate_limited' : 'failed';
+  const code = last && /credit card on file|add a card/i.test(last.error) ? 'needs_card' : last && (last.status === 402 || /credit|balance|payment/i.test(last.error)) ? 'no_credits' : last && last.status === 429 ? 'rate_limited' : 'failed';
   return res.status(last && last.status >= 400 ? last.status : 502).json({ error: last ? last.error : 'failed', code, model: last && last.model });
 };
