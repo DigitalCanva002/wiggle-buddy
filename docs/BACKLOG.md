@@ -20,3 +20,11 @@
 - Guided wizard for making a character: 1 Add picture(s) → 2 AI cuts + places dots → 3 quick check screen → 4 Animate. Works for one or many characters.
 - Animate: ready moves library (walk, run, jump, wave, dance, sit, talk) per character; blocks timeline (drag/stretch moves); characters interact (walk to, look at, hand-shake); voice + lip sync.
 - Parts flow: emotions without extra face pictures (reshape the face parts that are there).
+
+## Free AI roadmap (owner OK, 30 Nov) — all run on the user's device, zero cost
+1. Voice in + lip sync: record/upload voice, mouth shapes follow it (sound analysis, no big model).
+2. Auto subtitles: Whisper base (Apache-2.0, ~75 MB, laptop best) → captions in Hindi/English, placed so they never cover characters.
+3. Story moves library: walk, run, sit, bow, fight, bless… from free motion-capture data, fitted to 2D puppets.
+4. Free AI voice: Piper voices (MIT; Hindi: pratham, priyamvada, rohan — check each voice's licence) and Kokoro (Apache-2.0, English).
+5. Own models trained on free Kaggle GPU: part sorter, cartoon joint finder, Hinglish lip sync.
+6. Later / laptop only: background scenes from a description (small image generator), tiny script helper.
