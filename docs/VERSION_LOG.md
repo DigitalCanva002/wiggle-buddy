@@ -318,3 +318,4 @@ Built from Version 6 (V6 stays frozen in v6_2026-11-27/, last live V6 = 17958080
 - Cut step: clear piece names (Upper arm, Lower arm + hand, Thigh, Lower leg + foot), grouped into "Left side" and "Right side (as you see it)", and name tags drawn on each piece on the stage.
 - Fixed: the timeline (frames) was hidden in Animate for one-picture puppets; it now shows below the stage for every puppet.
 - Lights, Camera, VFX and Props now work for one-picture puppets too (they were switched off). Held props (hand, head, body, foot) ride on the picture puppet's bones.
+- Fixed: in Pick, Parts and Skeleton the folders and options now stay open beside the stage (they were floating and hiding when you touched the stage, which broke dragging parts in). Floating panels start from Animate.

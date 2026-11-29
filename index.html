@@ -259,8 +259,8 @@ body.studio .trow.scn .tlab{height:22px}
 body.float{--railW:96px}
 body.float.railMini{--railW:60px}
 body.float main,body.float main.kit,body.float main.kit.nolib{grid-template-columns:var(--railW) var(--treeC,0px) minmax(0,1fr) var(--sideC,0px);column-gap:12px}
-body.float.treePin main.kit:not(.nolib){--treeC:290px}
-body.float.sidePin main{--sideC:370px}
+body.float.treePin main.kit:not(.nolib){--treeC:260px}
+body.float.sidePin main{--sideC:340px}
 body.float #rail{grid-column:1}
 body.float #stagewrap{grid-column:3}
 body.float #tree{grid-column:2}
@@ -1392,7 +1392,7 @@ function goStep(n){
   document.querySelectorAll('.pill').forEach(p=>{const k=+p.dataset.step;if(lab[k])p.innerHTML=pillHTML(lab[k]);p.classList.toggle('on',k===n);p.disabled=k>1&&!S.src&&!kit||k>4&&!kit&&!(S.rig||S.keys.length);p.classList.toggle('hidden',false)});
   if(n===4)renderKeys();
   if(kit){renderTree();updateSel();renderAnat();if(n===4){renderKitPlay();renderPickers();renderScenes();renderTV();renderHV();renderM3()}}$('sceneCard').classList.toggle('hidden',!(kit&&n===4));
-  {const kit2=S.mode==='kit';document.body.classList.toggle('hasdock',n>=4);if(kit2&&n!==S._lastStep){if(n>=4)setLib(false);else if(n===2||n===3)setLib(true)}S._lastStep=n;if(n>=4)renderKeys();syncRail();}
+  {const kit2=S.mode==='kit';document.body.classList.toggle('hasdock',n>=4);if(window.stepDock)stepDock(n);if(kit2&&n!==S._lastStep){if(n>=4)setLib(false);else if(n===2||n===3)setLib(true)}S._lastStep=n;if(n>=4)renderKeys();syncRail();}
   if(CH){renderChars();if(n===4)renderBgScenes();if(n>=5)renderFX();if(n===7)renderVFX();if(n===8)renderProps()}syncUI();
 }
 function buildKitRig(){
@@ -3186,6 +3186,11 @@ function finfoUpd(){const e=$('finfo');if(!e)return;const N=Math.max(chN(),S.key
   const bar=$('dock').querySelector('.dsize');bar.insertAdjacentHTML('beforeend','<button id="dockFold" title="Fold the timeline">▾</button>');
   const fold=on=>{$('dock').classList.toggle('mini',on);$('dockFold').textContent=on?'▴':'▾';ls('wb_dockMini',on?1:0)};fold(ls('wb_dockMini')==='1');
   $('dockFold').onclick=e=>{e.stopPropagation();fold(!$('dock').classList.contains('mini'))};
+  // building steps (1–3): both panels stay open beside the stage; from Animate on they float and tuck away
+  window.stepDock=n=>{const build=n<=3&&!B.classList.contains('mob');
+    B.classList.toggle('sidePin',build||ls('wb_sidePin')==='1');B.classList.toggle('treePin',build||ls('wb_treePin')==='1');
+    $('sidePinB').style.display=$('treePinB').style.display=build?'none':'';if(build)sideShow(true)};
+  stepDock(S.step||1);addEventListener('resize',()=>stepDock(S.step||1));
   sideShow(true);
 })();
 
