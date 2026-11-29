@@ -13,3 +13,5 @@
    - rework the layouts so a creator can easily switch between sections and work on what they want
    - UI outline first; the code underneath stays, only the layout changes
 5. One more new section — user will explain after the layout work.
+
+- Voice track: a 🎤 row in the bottom timeline, under the frames, to add your voiceover and line up mouth moves and actions with it (owner idea, 29 Nov).

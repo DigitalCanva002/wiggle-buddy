@@ -1392,7 +1392,7 @@ function goStep(n){
   document.querySelectorAll('.pill').forEach(p=>{const k=+p.dataset.step;if(lab[k])p.innerHTML=pillHTML(lab[k]);p.classList.toggle('on',k===n);p.disabled=k>1&&!S.src&&!kit||k>4&&!kit;p.classList.toggle('hidden',false)});
   if(n===4)renderKeys();
   if(kit){renderTree();updateSel();renderAnat();if(n===4){renderKitPlay();renderPickers();renderScenes();renderTV();renderHV();renderM3()}}$('sceneCard').classList.toggle('hidden',!(kit&&n===4));
-  {const kit2=S.mode==='kit';document.body.classList.toggle('hasdock',kit2&&n>=4);if(kit2&&n!==S._lastStep){if(n>=4)setLib(false);else if(n===2||n===3)setLib(true)}S._lastStep=n;if(n>=4)renderKeys();syncRail();}
+  {const kit2=S.mode==='kit';document.body.classList.toggle('hasdock',n>=4);if(kit2&&n!==S._lastStep){if(n>=4)setLib(false);else if(n===2||n===3)setLib(true)}S._lastStep=n;if(n>=4)renderKeys();syncRail();}
   if(CH){renderChars();if(n===4)renderBgScenes();if(n>=5)renderFX();if(n===7)renderVFX();if(n===8)renderProps()}syncUI();
 }
 function buildKitRig(){

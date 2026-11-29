@@ -316,3 +316,4 @@ Built from Version 6 (V6 stays frozen in v6_2026-11-27/, last live V6 = 17958080
   - Moving: arms, legs and head move as solid pieces with round joint caps, so bends stay closed and nothing is left behind.
   - Fixed: pictures with a lot of empty space made the buddy tiny.
 - Cut step: clear piece names (Upper arm, Lower arm + hand, Thigh, Lower leg + foot), grouped into "Left side" and "Right side (as you see it)", and name tags drawn on each piece on the stage.
+- Fixed: the timeline (frames) was hidden in Animate for one-picture puppets; it now shows below the stage for every puppet.
