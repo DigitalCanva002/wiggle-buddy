@@ -386,6 +386,7 @@ body.mob main:not(.port) ~ #sideTab{bottom:calc(var(--railH) + 10px)}
       <h2>Pick your buddy</h2>
       <button class="big" id="pickBtn">📷 My drawing</button>
       <button class="big alt" id="sampleBtn">🧸 Try a sample buddy</button>
+      <button class="big" id="photoBtn" style="background:#D7F5E9">🖼️ Talking photo <small style="font-weight:700">(people already in a picture with their background)</small></button><input type="file" id="photoFile" accept="image/*" hidden>
       <label class="check"><input type="checkbox" id="cutBg" checked> ✂️ Cut out the paper</label>
       <div class="sec">Or build from separate parts</div>
       <button class="big alt" id="kitBtn">🧩 My parts kit</button>
@@ -645,6 +646,21 @@ body.mob main:not(.port) ~ #sideTab{bottom:calc(var(--railH) + 10px)}
         <button class="btn wide2" id="movieBtn"><span class="e">🎬</span>Save movie (.mp4)</button>
         <p class="tiny">Tap ➕ Frame, then move your buddy: every change is kept in the picked frame. With 🔁 Auto frame on, each move you finish starts a new frame, like stop motion. 👻 Ghost shows the frame before.</p>
       </div>
+      <div class="card hidden" id="faceCard">
+        <h2>👄 Talking faces</h2>
+        <p class="tiny">For people inside a background picture. Drag a box around a face, then put the 3 dots on the eyes and the mouth. Only the face moves: blinks, talks, expressions.</p>
+        <div class="row"><button class="btn" id="fcAdd"><span class="e">➕</span>Add a face</button><span class="tiny" id="fcLenRow" style="display:flex;gap:6px;align-items:center">Film length <select id="fcLen" class="nm"><option>3</option><option selected>5</option><option>8</option><option>10</option><option>15</option><option>20</option><option>30</option></select> s</span></div>
+        <div class="bgchips" id="fcList"></div>
+        <div id="fcEdit" class="hidden" style="border:3px dashed var(--grape);border-radius:14px;padding:8px 10px;margin:6px 0">
+          <div style="font-weight:800" id="fcEditT"></div>
+          <div class="tiny">Eye size</div><div class="speed"><span>•</span><input type="range" id="fcEye" min="3" max="22" value="9" aria-label="Eye size"><span>⬤</span></div>
+          <div class="tiny">Mouth size</div><div class="speed"><span>‿</span><input type="range" id="fcMouth" min="10" max="60" value="30" aria-label="Mouth size"><span>👄</span></div>
+          <div class="sec">Talking</div><div class="row"><button class="mini wide" id="fcTalk">👄 Start talking here</button><button class="mini wide" id="fcHush">🤐 Stop talking here</button><button class="mini wide" id="fcTalkClr">🧽 Clear talking</button></div>
+          <div class="sec">Expression from this frame</div><div class="row" id="fcEx"></div>
+          <label class="chk"><input type="checkbox" id="fcMove" checked> Head moves a little</label>
+          <div class="row"><button class="mini wide" id="fcDel">🗑️ Remove face</button><button class="mini wide" id="fcDone">✅ Done</button></div>
+        </div>
+      </div>
       <div class="card hidden" id="sceneCard">
         <h2>🎬 Scene builder</h2>
         <p class="tiny" style="margin:0 0 8px">Tap actions in the order of your story. Each one writes its frames (body, face and hands) at the end of the strip, starting where the last one stopped. Then edit any frame by hand.</p>
@@ -653,6 +669,7 @@ body.mob main:not(.port) ~ #sideTab{bottom:calc(var(--railH) + 10px)}
         <div class="sec">Gestures <small style="font-weight:700;opacity:.6">(go into the pose, hold, come back)</small></div>
         <div class="row" style="align-items:center;margin-bottom:6px"><label class="nmrow">Hold for <select class="nm" id="gestLen"><option value="1.4">1.4 s</option><option value="2.2" selected>2.2 s</option><option value="3.2">3.2 s</option><option value="4.5">4.5 s</option></select></label></div>
         <div class="row" id="gestures"></div>
+        <label class="chk" style="margin-top:8px"><input type="checkbox" id="sitChk"> 🪑 Sitting or behind a desk: legs and hips stay exactly as in the picture, only the upper body moves</label>
         <label class="chk" style="margin-top:8px"><input type="checkbox" id="aliveChk" checked> 🌬️ Alive: characters breathe and sway a little while the film plays (background stays still)</label>
         <div class="row" style="margin-top:8px"><button class="mini wide" id="undoActBtn">↩️ Undo last action</button></div>
         <div class="sec">Your scene</div><div id="sceneList" class="scnlist"></div>
@@ -1435,23 +1452,23 @@ function drawScene(P,fr,t,alpha){const pd=propDyn();try{return drawScene0(aliveP
 // V10 "alive": while the film plays (and in Lights/Camera/… previews) characters breathe and sway a little; the background stays still
 function aliveOn(){return S.alive!==false&&S.rig&&(S.play==='frames'||S.movieRec||S.step>=5)&&!S.snapClean}
 function aliveP(P,t){if(!P||!aliveOn()||!P.off)return P;const R=S.rig;if(R._seed==null)R._seed=Math.random()*6.28;const s=R._seed,A=S.aliveAmt??1,br=Math.sin(2*PI*t/3.3+s),sw=Math.sin(2*PI*t/4.7+s*1.7),q={...P,off:P.off.slice()};
-  q.off[BI.spine]+=.016*br*A;q.off[BI.head]+=(.035*sw-.012*br)*A;q.off[BI.uarmL]+=.03*br*A;q.off[BI.uarmR]-=.03*br*A;q.off[BI.larmL]+=.02*sw*A;q.off[BI.larmR]-=.02*sw*A;q.ry=(P.ry||0)-1.4*Math.max(0,br)*A;return q}
+  q.off[BI.spine]+=.016*br*A;q.off[BI.head]+=(.035*sw-.012*br)*A;q.off[BI.uarmL]+=.03*br*A;q.off[BI.uarmR]-=.03*br*A;q.off[BI.larmL]+=.02*sw*A;q.off[BI.larmR]-=.02*sw*A;q.ry=(P.ry||0)-(S.sit?0:1.4*Math.max(0,br)*A);return q}
 function drawScene0(P,fr,t,alpha){const f=fk(P),M=boneMats(f);S.renderFr=fr||null;S.dp=P;ctx.save();if(alpha)ctx.globalAlpha=alpha;
   const fl=P.flip??1;if(fl!==1){const hx=f.jp.hip[0];ctx.translate(hx,0);ctx.scale(Math.sign(fl||1)*Math.max(.04,Math.abs(fl)),1);ctx.translate(-hx,0)}
   if(S.rig.kit)drawKitTurn(P,M,t);else{S._P=P;for(const pc of S.rig.pieces)skinPiece(pc,M);for(const pc of S.rig.pieces)drawPiece(pc);drawFaceParts(M,t);drawFace(f,t);drawBoneProps(M);drawEndHandles()}
   ctx.restore();S.renderFr=null;S.dp=null;return f}
 function render(now){if(!S.frozen)draw(now);requestAnimationFrame(render)}
 function draw(now){
-  const t=now/1000;if(CH)chTick(t);if(S.play==='frames'&&!S.movieRec)sndTick(t);
+  const t=now/1000;S.tNow=t;if(CH)chTick(t);if(S.play==='frames'&&!S.movieRec)sndTick(t);
   ctx.setTransform(dpr,0,0,dpr,0,0);
   let cam=0;if(FMT.follow&&S.step>=4&&S.rig){const P0=currentPose(t),hx=fk(P0).jp.hip[0];cam=Math.max(BGX.ox,Math.min(BGX.ox+1000*BGX.s-LW,hx-LW/2))}
   S.cam=cam;if(viewOn()&&(V.z<1||V.y<0||V.x<0)){ctx.fillStyle='#E9E1F7';ctx.fillRect(0,0,LW,LH)}vT();if(CH)camApply(t);S.camT=ctx.getTransform();
   if(S.snapClean){ctx.fillStyle='#fff';ctx.fillRect(-10,-10,LW+20,LH+20);drawKit(null,now/1000);return}
   drawBG();if(CH)drawStageProps(false,t);
-  const shadow=(x,sc)=>{ctx.fillStyle='rgba(43,35,64,.15)';ctx.beginPath();ctx.ellipse(x,(S.step>=4&&S.groundY||GROUND)+6,(S.mode==='kit'?260:S.w)*.33*sc,12*sc,0,0,2*PI);ctx.fill()};
+  const shadow=(x,sc)=>{if(S.sit&&S.step>=4)return;ctx.fillStyle='rgba(43,35,64,.15)';ctx.beginPath();ctx.ellipse(x,(S.step>=4&&S.groundY||GROUND)+6,(S.mode==='kit'?260:S.w)*.33*sc,12*sc,0,0,2*PI);ctx.fill()};
   if(S.mode==='kit'&&S.step===3&&S.testing&&S.rig&&S.rig.kit){const P=presetPose('wiggle',(t-S.t0)*.8),f=fk(P);shadow(f.jp.hip[0],1);drawKit(boneMats(f),t);drawRig(f.jp,true)}
   else if(S.mode==='kit'&&S.step<4){shadow(LW/2,1);if(S.step===2&&!K.blast&&K.guide!==false)drawZones(t);if(S.step===3)ctx.globalAlpha=.75;drawKit(null,t);ctx.globalAlpha=1;if(S.step===2)drawGroupSel();if(K.pivots||S.step===3){drawRig(K.joints,false);if(S.step===3&&K.sel){const b=BONES[BI[K.st[K.sel].bone||KS[K.sel].bone]],A=K.joints[b.a],B=K.joints[b.b];ctx.strokeStyle='#9B5DE5';ctx.lineWidth=12;ctx.lineCap='round';ctx.globalAlpha=.7;ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.stroke();ctx.globalAlpha=1}}}
-  else if(!S.src&&S.mode!=='kit'){ctx.save();ctx.translate(LW/2-500,LH/2-360);ctx.setLineDash([18,14]);ctx.strokeStyle='#2B2340';ctx.lineWidth=5;ctx.beginPath();ctx.roundRect(300,170,400,380,40);ctx.stroke();ctx.setLineDash([]);
+  else if(!S.src&&S.mode!=='kit'&&S.mode!=='photo'){ctx.save();ctx.translate(LW/2-500,LH/2-360);ctx.setLineDash([18,14]);ctx.strokeStyle='#2B2340';ctx.lineWidth=5;ctx.beginPath();ctx.roundRect(300,170,400,380,40);ctx.stroke();ctx.setLineDash([]);
     ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.roundRect(305,175,390,370,36);ctx.fill();
     ctx.fillStyle='#2B2340';ctx.textAlign='center';ctx.font='110px sans-serif';ctx.fillText('🖍️',500,360+Math.sin(t*3)*8);
     ctx.font='800 34px "Baloo 2",sans-serif';ctx.fillText('Drop a drawing here',500,450);ctx.font='600 22px "Baloo 2",sans-serif';ctx.fillText('or tap a button on the right',500,490);ctx.textAlign='left';ctx.restore()}
@@ -1468,10 +1485,10 @@ function draw(now){
     if(S.hover&&S.tool==='brush'&&!S.pop){ctx.strokeStyle='#2B2340';ctx.lineWidth=2.5;ctx.setLineDash([6,5]);ctx.beginPath();ctx.arc(S.hover[0],S.hover[1],S.brush,0,2*PI);ctx.stroke();ctx.setLineDash([])}}
   else{
     if(S.thumbFor!=null){S.thumbQ.push(S.thumbFor);S.thumbFor=null}
-    if(S.thumbQ.length&&!S.play&&S.step===4){const i=S.thumbQ.shift(),fr=S.keys[i];if(fr){ctx.setTransform(dpr,0,0,dpr,-S.cam*dpr,0);drawBG(i);drawScene(fr.pose,fr,t);fr.img=thumb();S.keysDirty=true;ctx.setTransform(dpr,0,0,dpr,0,0);if(viewOn()&&V.z!==1){ctx.fillStyle='#E9E1F7';ctx.fillRect(0,0,LW,LH)}vT();if(CH)camApply(t);drawBG()}}
+    if(S.thumbQ.length&&!S.play&&S.step===4){const i=S.thumbQ.shift(),fr=S.keys[i];if(fr){ctx.setTransform(dpr,0,0,dpr,-S.cam*dpr,0);drawBG(i);if(S.mode!=='photo')drawScene(fr.pose,fr,t);fr.img=thumb();S.keysDirty=true;ctx.setTransform(dpr,0,0,dpr,0,0);if(viewOn()&&V.z!==1){ctx.fillStyle='#E9E1F7';ctx.fillRect(0,0,LW,LH)}vT();if(CH)camApply(t);drawBG()}}
     else if(!S.play&&S.step===4&&chThumbOther(t)){ctx.setTransform(dpr,0,0,dpr,0,0);if(viewOn()&&V.z!==1){ctx.fillStyle='#E9E1F7';ctx.fillRect(0,0,LW,LH)}vT();if(CH)camApply(t);drawBG()}
     if((S.keysDirty||CH.thumbDirty)&&!S.thumbQ.length){S.keysDirty=false;CH.thumbDirty=false;renderKeys()}
-    if(fxOn())lastF=drawCast(t)||lastF;else{chDrawOthers(t,-1);ctx.save();chPlace(chA());
+    if(fxOn())lastF=drawCast(t)||lastF;else if(S.mode==='photo'){chDrawOthers(t,-1);chDrawOthers(t,1);drawStageProps(true,t)}else{chDrawOthers(t,-1);ctx.save();chPlace(chA());
     const P=currentPose(t),f0=fk(P);
     if(!S.rig.kit){const Hh=S.hair,hw=f0.wa[BI.head],hx=f0.jp.hip[0],hy=f0.jp.hip[1];
       if(Hh.ph!==null){Hh.v+=-normA(hw-Hh.ph)*.5-(hx-Hh.px)*.004+(hy-Hh.py)*.002-Hh.a*.12;Hh.v*=.86;Hh.a=Math.max(-.35,Math.min(.35,Hh.a+Hh.v))}Hh.ph=hw;Hh.px=hx;Hh.py=hy}
@@ -1481,6 +1498,7 @@ function draw(now){
     if(S.dots&&!S.play&&!S.movieRec)drawRig(mirJ(f.jp,P),true);
     if(drag&&S.readout)drawReadout();
     ctx.restore();chDrawOthers(t,1);drawStageProps(true,t);}
+    try{drawFaceUI()}catch(e){console.warn('faceui',e)}
     try{drawTexts(t)}catch(e){console.warn('text',e)}
     if(S.movieRec&&!S.frozen){ctx.fillStyle='#FF3B30';ctx.beginPath();ctx.arc(30,30,10+2*Math.sin(t*8),0,2*PI);ctx.fill()}
   }
@@ -1541,14 +1559,16 @@ function syncUI(){try{syncYaw()}catch(e){}
 /* ---------- steps ---------- */
 function goStep(n){
   const kit=S.mode==='kit';if(n!==3&&K.tap){K.tap=null;syncTap()}
-  if(n>1&&!S.src&&!kit)return;
+  if(n>1&&!S.src&&!kit&&S.mode!=='photo')return;
+  if(S.mode==='photo'&&(n===2||n===3))n=4;
   if(kit&&n>=3&&!(K.st.torso.items.length||K.st.head.items.length)){toast('Add a body or a head picture first 🙂');n=2}
   if(kit)S.joints=K.joints;
   if(S.joints){S.sideR=S.joints.handR[0]>=S.joints.handL[0]?'R':'L';S.sideL=S.sideR==='R'?'L':'R'}
-  if(!kit&&n>=3&&(!S.part||S.partFor!==S.jver)){const found=autoCut();if(n===3)toast(found?'✂️ I cut your buddy into pieces! Found the face too ✨':'✂️ I cut your buddy into pieces!')}
+  if(!kit&&S.mode!=='photo'&&n>=3&&(!S.part||S.partFor!==S.jver)){const found=autoCut();if(n===3)toast(found?'✂️ I cut your buddy into pieces! Found the face too ✨':'✂️ I cut your buddy into pieces!')}
   if(!kit&&n===3){buildOverlay();if(S.pop)buildLayers()}
-  if(n>=4)kit?buildKitRig():buildRig();
+  if(n>=4&&S.mode!=='photo')kit?buildKitRig():buildRig();
   if(n===4&&CH&&CH.list.length>1&&S.step<4)chSpread();
+  if($('sitChk'))$('sitChk').checked=!!S.sit;
   if(n<4||n!==S.step){stopPlay();stopRec()}
   S.step=n;
   const show={p1:n===1,p2:n===2&&!kit,p2k:n===2&&kit,p3:n===3&&!kit,p3k:n===3&&kit,p4:n===4,p5:n===5,p6:n===6,p7:n===7,p8:n===8,p9:n===9,p10:n===10};if(kit&&n===3&&(!K.jman||K.partsDirty&&!K.jedit)){fitSkeleton();K.partsDirty=false}if(kit&&n===3)renderRig();S.testing=false;
@@ -1556,9 +1576,9 @@ function goStep(n){
   const tree=kit&&n>=2;$('tree').classList.toggle('hidden',!tree);$('main').classList.toggle('kit',tree);
   $('kitPlay').classList.toggle('hidden',!kit);$('coverRow').classList.toggle('hidden',kit);
   const lab={2:kit?'2 · Parts 🧩':'2 · Dots 🦴',3:kit?'3 · Skeleton 🦴':'3 · Cut ✂️',4:'4 · Animate 🎬',5:'5 · Lights 💡',6:'6 · Camera 🎥',7:'7 · VFX ✨',8:'8 · Props 🎒',9:'9 · Text 🔤',10:'10 · Sound 🔊'};
-  document.querySelectorAll('.pill').forEach(p=>{const k=+p.dataset.step;if(lab[k])p.innerHTML=pillHTML(lab[k]);p.classList.toggle('on',k===n);p.disabled=k>1&&!S.src&&!kit||k>4&&!kit&&!(S.rig||S.keys.length);p.classList.toggle('hidden',false)});
+  document.querySelectorAll('.pill').forEach(p=>{const k=+p.dataset.step;if(lab[k])p.innerHTML=pillHTML(lab[k]);p.classList.toggle('on',k===n);p.disabled=k>1&&!S.src&&!kit&&S.mode!=='photo'||k>4&&!kit&&!(S.rig||S.keys.length)||S.mode==='photo'&&(k===2||k===3);p.classList.toggle('hidden',false)});
   if(n===4)renderKeys();
-  if(kit){renderTree();updateSel();renderAnat();if(n===4){renderKitPlay();renderPickers();renderScenes();renderTV();renderHV();renderM3()}}$('sceneCard').classList.toggle('hidden',n!==4);if(n===4)renderScenes();
+  if(kit){renderTree();updateSel();renderAnat();if(n===4){renderKitPlay();renderPickers();renderScenes();renderTV();renderHV();renderM3()}}$('sceneCard').classList.toggle('hidden',n!==4||S.mode==='photo');try{fcCardSync()}catch(e){}if(n===4)renderScenes();
   {const kit2=S.mode==='kit';document.body.classList.toggle('hasdock',n>=4);if(window.stepDock)stepDock(n);if(kit2&&n!==S._lastStep){if(n>=4)setLib(false);else if(n===2||n===3)setLib(true)}S._lastStep=n;if(n>=4)renderKeys();syncRail();}
   if(CH){renderChars();if(n===4)renderBgScenes();if(n>=5)renderFX();if(n===7)renderVFX();if(n===8)renderProps();if(n===9)renderText();if(n===10)renderSound()}syncUI();
 }
@@ -2520,6 +2540,7 @@ function runAction(name){
   if(S.fps<24){S.fps=24;$('fps').value=24;$('fpsVal').textContent='24 fps'}S.smooth=true;
   const d=A.dur(st,o),n=Math.max(2,Math.round(d*S.fps)),out=[];
   for(let i=0;i<n;i++){const r=A.fn(i/n,st,o);out.push({pose:specPose(r.sp,r.rx??st.rx,r.flip??st.flip),sw:S.mode==="kit"?swFor(r.face):null,face:S.mode==='kit'?'none':picFace(r),chatter:!!r.talk,img:'',vis:null})}
+  if(S.sit){const LB=['ulegL','llegL','ulegR','llegR'].map(b=>BI[b]).filter(i=>i!=null);for(const fr of out){const q=fr.pose;LB.forEach(i=>q.off[i]=0);q.ry=0;q.rot=0;q.rx=st.rx;q.prof=0;if(q.ank){q.ank[0]=0;q.ank[1]=0}}}
   if(S.keys.length&&out.length>2)blendIn(S.keys[S.keys.length-1].pose,out,Math.min(Math.round(out.length/3),Math.round(.28*S.fps)));
   stopPlay();const at=S.keys.length;S.keys.push(...out);for(let i=0;i<out.length;i++)S.thumbQ.push(at+i);(S.actLog=S.actLog||[]).push({n:out.length,name});
   S.fi=S.keys.length-1;selectFrame(S.fi);renderScenes();toast(`${A.e} ${A.n}: ${out.length} frames added`);
@@ -2529,6 +2550,8 @@ $('actions').innerHTML=Object.entries(ACTIONS).filter(([k,a])=>!a.gest).map(([k,
 $('gestures').innerHTML=Object.entries(ACTIONS).filter(([k,a])=>a.gest).map(([k,a])=>`<button class="btn" data-act="${k}"><span class="e">${a.e}</span>${a.n}</button>`).join('');
 $('gestures').onclick=e=>{const b=e.target.closest('[data-act]');if(b)runAction(b.dataset.act)};
 $('actions').onclick=e=>{const b=e.target.closest('[data-act]');if(b)runAction(b.dataset.act)};
+function sitLock(){const LB=['ulegL','llegL','ulegR','llegR'].map(b=>BI[b]).filter(i=>i!=null),rx=S.keys.length?S.keys[0].pose.rx:S.startRx;for(const fr of S.keys){const q=fr.pose;LB.forEach(i=>q.off[i]=0);q.ry=0;q.rot=0;if(rx!=null)q.rx=rx;q.prof=0;if(q.ank){q.ank[0]=0;q.ank[1]=0}}if(S.pose){LB.forEach(i=>S.pose.off[i]=0);S.pose.ry=0}S.thumbQ=S.keys.map((_,i)=>i)}
+$('sitChk').onchange=e=>{S.sit=e.target.checked;if(S.sit&&S.mode!=='kit'||S.sit&&S.rig)sitLock();renderKeys();autoSave(true);toast(S.sit?'🪑 Sitting: legs stay put, only the upper body moves':'🧍 Standing: legs can move again')};
 $('aliveChk').onchange=e=>{S.alive=e.target.checked;toast(S.alive?'🌬️ Characters breathe and sway while playing':'Characters hold perfectly still')};
 $('undoActBtn').onclick=()=>{const L=S.actLog||[];if(!L.length){toast('Nothing to undo');return}const a=L.pop();S.keys.splice(S.keys.length-a.n,a.n);S.fi=S.keys.length-1;if(S.fi>=0)selectFrame(S.fi);else{S.pose=newPose();renderKeys()}renderScenes();toast('↩️ Removed: '+ACTIONS[a.name].n)};
 // clean stray specks from uploaded pictures
@@ -2594,7 +2617,7 @@ function sampleBuddy(){
 
 applyDims(FMT);goStep(1);
 requestAnimationFrame(render);
-window.WB={SNDdbg:()=>SND.nodes.length,dbg:{grpOf:k=>grpOf(k),handleAt:m=>handleAt(m),gHandleAt:m=>gHandleAt(m),slotHit:m=>slotHit(m)},setFormat,get LW(){return LW},S,K,fk,wear,zoneAt,runAction,frameAt,unfreeze:()=>{S.frozen=false;stopPlay()},get MOTIONS(){return MOTIONS},buildKitZip,ingest,goStep,headCut:()=>headCut(),aiJoints,aiSkeleton,finishCut:d=>finishCut(d),chAdd:k=>chAdd(k),chSwitch:i=>chSwitch(i),CH:()=>CH,loadQD:()=>loadQD(),cutOpen:f=>cutOpen(f),cutUndo:()=>cutUndo(),cutRedo:()=>cutRedo(),PK,useImage:im=>useImage(im)};
+window.WB={fcMap:()=>BGMAP,fcPt:(u,v)=>{const M=BGMAP,r=cv.getBoundingClientRect(),x=M.dx+u*M.iw*M.sc,y=M.dy+v*M.ih*M.sc;return[r.left+(x-(S.cam||0))*r.width/LW,r.top+y*r.height/LH]},SNDdbg:()=>SND.nodes.length,dbg:{grpOf:k=>grpOf(k),handleAt:m=>handleAt(m),gHandleAt:m=>gHandleAt(m),slotHit:m=>slotHit(m)},setFormat,get LW(){return LW},S,K,fk,wear,zoneAt,runAction,frameAt,unfreeze:()=>{S.frozen=false;stopPlay()},get MOTIONS(){return MOTIONS},buildKitZip,ingest,goStep,headCut:()=>headCut(),aiJoints,aiSkeleton,finishCut:d=>finishCut(d),chAdd:k=>chAdd(k),chSwitch:i=>chSwitch(i),CH:()=>CH,loadQD:()=>loadQD(),cutOpen:f=>cutOpen(f),cutUndo:()=>cutUndo(),cutRedo:()=>cutRedo(),PK,useImage:im=>useImage(im)};
 
 /* ---- 360° turn: the whole body turns around its middle, the head turns like a ball ---- */
 const TDEPTH={nose:1.25,mouth:1.08,eyeL:1.07,eyeR:1.07,browL:1.08,browR:1.08,glasses:1.12,hair:1.0,head:1};
@@ -2915,7 +2938,7 @@ const LIGHTS={
 const SHOTS={wide:['🏞️','Wide',1],med:['🧍','Medium',1.6],close:['🙂','Close-up',2.5],xclose:['👀','Very close',3.6]};
 const CMOVES={none:['⏸️','Still'],in:['🔍','Zoom in'],out:['🔭','Zoom out'],panL:['⬅️','Pan left'],panR:['➡️','Pan right'],shake:['📳','Shake']};
 const FX={layers:[],sil:null,mask:null,rim:null};
-function fxOn(){return!!(CH&&(S.mode==='kit'||S.mode==='draw')&&S.rig&&(S.step>=5||S.play==='frames'||S.movieRec))}
+function fxOn(){return!!(CH&&((S.mode==='kit'||S.mode==='draw')&&S.rig||S.mode==='photo')&&(S.step>=5||S.play==='frames'||S.movieRec))}
 function camOn(){return fxOn()&&S.step!==8}
 function lightOf(b){const L=(b&&b.light)||{p:'none'},P=LIGHTS[L.p]||LIGHTS.none,o={...P,p:L.p||'none'};for(const k of ['dir','sh','len','br','warm','rim'])if(L[k]!=null)o[k]=L[k];return o}
 function mixW(hex,a){const n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255,m=v=>Math.round(255+(v-255)*a);return`rgb(${m(r)},${m(g)},${m(b)})`}
@@ -2928,12 +2951,13 @@ function stormFlash(t){const f=((t*.23)%1+1)%1;return f<.02||(f>.035&&f<.05)}
 // the pose a character shows right now (shared by drawing and the camera)
 function chPoseNow(c,t){if(c===chA())return{P:currentPose(t),fr:null};let P,fr=null;if(S.play==='frames'&&S.keys.length)P=currentPose(t);else if(S.keys.length){fr=S.keys[Math.min(Math.max(CH.fiA,0),S.keys.length-1)];P=fr.pose}else P=S.pose||newPose();return{P,fr}}
 function camNote(c,P){try{const f=fk(P),p=c.place||{x:0,s:1},X=x=>LW/2+p.x+(x-LW/2)*p.s,Y=y=>GROUND+(y-GROUND)*p.s,hd=f.jp.head||f.jp.neck||[f.jp.hip[0],f.jp.hip[1]-CHARH*.5];
-  c.camI={x:X(f.jp.hip[0]),head:Y(hd[1]-(f.jp.hip[1]-hd[1])*.25),hip:Y(f.jp.hip[1]),g:Y(S.groundY||GROUND),s:p.s}}catch(e){}}
+  c.camI={sit:!!S.sit,x:X(f.jp.hip[0]),head:Y(hd[1]-(f.jp.hip[1]-hd[1])*.25),hip:Y(f.jp.hip[1]),g:Y(S.groundY||GROUND),s:p.s}}catch(e){}}
 function camInfoAll(t){for(const c of CH.list){if(c===chA()){if(S.rig)camNote(c,currentPose(t))}else withChar(c,()=>{if(!S.rig)chEnsureRig();if(S.rig){const {P}=chPoseNow(c,t);camNote(c,P)}})}}
 function camApply(t){if(!camOn())return;const b=bgAt(CH.gi||0),shk=vfxShake(),sc=shotAt(CH.gt||0),cm=sc?{shot:sc.shot,on:sc.on,move:sc.punch?'punch':'none',tilt:0}:b.cam||{shot:'wide',on:-1,move:'none',tilt:0};if(!shk&&(cm.shot==='wide'||!cm.shot)&&(!cm.move||cm.move==='none')&&!cm.tilt)return;
   camInfoAll(t);const sel=cm.on>=0&&CH.list[cm.on]?[CH.list[cm.on]]:CH.list.filter(c=>c.camI);let z=(SHOTS[cm.shot]||SHOTS.wide)[2],fx=LW/2,fy=LH/2;
   if(sel.length&&cm.shot&&cm.shot!=='wide'){const I=sel.map(c=>c.camI).filter(Boolean);if(I.length){const ax=I.reduce((a,i)=>a+i.x,0)/I.length,hd=Math.min(...I.map(i=>i.head)),hp=I.reduce((a,i)=>a+i.hip,0)/I.length,gd=Math.max(...I.map(i=>i.g));
       fx=ax;fy=cm.shot==='med'?(hd+gd)/2-(gd-hd)*.08:cm.shot==='close'?hd+(hp-hd)*.32:hd+(hp-hd)*.16;if(I.length>1&&cm.shot!=='med'){const span=Math.max(...I.map(i=>i.x))-Math.min(...I.map(i=>i.x));z=Math.min(z,Math.max(1,LW*.8/(span+LW*.2)))}}}
+  if(cm.on>=100){const G=facesNow().find(x=>x.F.id===cm.on-100);if(G){fx=G.x+G.w/2;fy=G.y+G.h*.55;z=cm.shot==='wide'?1:Math.max(1.2,Math.min(6,LH*({med:.3,close:.5,xclose:.72}[cm.shot]||.5)/G.h))}}
   const u=sceneU(),e=u*u*(3-2*u),mv=cm.move||'none';if(mv==='punch'){const d=((CH.gt||0)-sc.at)/(S.fps||12);z*=1+.16*Math.max(0,1-d/.35)**2}if(mv==='in')z*=1+.45*e;if(mv==='out')z*=1.45-.45*e;
   if(mv==='panL'||mv==='panR'){z=Math.max(z,1.3);fx+=(mv==='panL'?1:-1)*(.5-e)*LW*.36/z}
   if(mv==='shake'){z*=1.04;fx+=Math.sin(t*37)*5+Math.sin(t*23)*3;fy+=Math.cos(t*31)*4}
@@ -2953,7 +2977,7 @@ function drawCast(t){const sc=bgAt(CH.gi||0),lt=lightOf(sc),a=chA(),T=ctx.getTra
     try{if(c===a){if(S.rig){ctx.save();chPlace(c);const P=currentPose(t);lastF=drawScene(P,null,t);camNote(c,P);ctx.restore()}}else chDrawOne(c,t)}finally{ctx=keep;CH.noEll=false}if(c.camI)rs.push([c,L])});
   const ds=Math.hypot(T.a,T.b);vfxWarp(rs,T);vfxDraw('back',T,t);
   // shadows on the ground
-  for(const [c,L] of rs){const I=c.camI,gp=T.transformPoint(new DOMPoint(I.x,I.g)),gy=gp.y;
+  for(const [c,L] of rs){const I=c.camI,gp=T.transformPoint(new DOMPoint(I.x,I.g)),gy=gp.y;if(I.sit)continue;
     if(lt.sh>.01){const S_=fxCan('sil'),g=S_.getContext('2d');g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-over';g.clearRect(0,0,S_.width,S_.height);g.drawImage(L,0,0);g.globalCompositeOperation='source-in';g.fillStyle='#14102a';g.fillRect(0,0,S_.width,S_.height);g.globalCompositeOperation='source-over';
       const len=lt.len??.5,sk=-(lt.dir||0)*(.35+1.5*len)+(Math.abs(lt.dir||0)<.05?.25:0),fl=.1+.22*len;ctx.save();ctx.setTransform(1,0,-sk,fl,sk*gy,(1-fl)*gy);ctx.globalAlpha=Math.min(.85,lt.sh*.75);ctx.filter=`blur(${Math.round((2+5*len)*ds)}px)`;ctx.drawImage(S_,0,0);ctx.restore()}
     ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=`rgba(20,16,42,${.12+.1*(lt.sh||0)})`;ctx.beginPath();ctx.ellipse(gp.x,gy+4*ds,95*ds*I.s,10*ds*I.s,0,0,2*PI);ctx.fill();ctx.restore()}
@@ -3224,8 +3248,9 @@ const txLen=e=>e.len>0?e.len:Math.max(1,chN()-e.at);
 const txSel=()=>(S.texts||[]).find(e=>e.id===TX.sel);
 function txWrap(g,text,maxW){const out=[];for(const para of String(text).split('\n')){const w=para.split(/\s+/).filter(Boolean);let line='';for(const x of w){const tr=line?line+' '+x:x;if(line&&g.measureText(tr).width>maxW){out.push(line);line=x}else line=tr}out.push(line)}return out}
 // where the characters are, in frame units
-function txCharRects(t){if(!S.rig||!S.camT)return[];try{camInfoAll(t)}catch(e){}const v=viewOn()?V:{z:1,x:0,y:0},Vf=new DOMMatrix([dpr*v.z,0,0,dpr*v.z,-v.x*v.z*dpr,-v.y*v.z*dpr]).inverse(),M=Vf.multiply(S.camT),R=[];
-  for(const c of CH.list){const I=c.camI;if(!I)continue;const hw=CHARH*.3*(I.s||1),a=M.transformPoint(new DOMPoint(I.x-hw,I.head-10-(I.hip-I.head)*.22)),b=M.transformPoint(new DOMPoint(I.x+hw,I.g+8));const q=M.transformPoint(new DOMPoint(I.x,I.hip)),y0=Math.min(a.y,b.y)-8,rr={x:Math.min(a.x,b.x)-8,y:y0,w:Math.abs(b.x-a.x)+16,h:Math.abs(b.y-a.y)+16};R.push(rr);R.push({x:rr.x+rr.w*.15,y:y0,w:rr.w*.7,h:Math.max(20,(q.y-y0)*.55),face:1})}return R}
+function txCharRects(t){if(!S.camT)return[];if(!S.rig&&!(S.faces&&S.faces.length))return[];try{camInfoAll(t)}catch(e){}const v=viewOn()?V:{z:1,x:0,y:0},Vf=new DOMMatrix([dpr*v.z,0,0,dpr*v.z,-v.x*v.z*dpr,-v.y*v.z*dpr]).inverse(),M=Vf.multiply(S.camT),R=[];
+  for(const c of (S.rig?CH.list:[])){const I=c.camI;if(!I)continue;const hw=CHARH*.3*(I.s||1),a=M.transformPoint(new DOMPoint(I.x-hw,I.head-10-(I.hip-I.head)*.22)),b=M.transformPoint(new DOMPoint(I.x+hw,I.g+8));const q=M.transformPoint(new DOMPoint(I.x,I.hip)),y0=Math.min(a.y,b.y)-8,rr={x:Math.min(a.x,b.x)-8,y:y0,w:Math.abs(b.x-a.x)+16,h:Math.abs(b.y-a.y)+16};R.push(rr);R.push({x:rr.x+rr.w*.15,y:y0,w:rr.w*.7,h:Math.max(20,(q.y-y0)*.55),face:1})}
+  for(const G of facesNow()){const a=M.transformPoint(new DOMPoint(G.x,G.y)),b=M.transformPoint(new DOMPoint(G.x+G.w,G.y+G.h));R.push({x:Math.min(a.x,b.x)-6,y:Math.min(a.y,b.y)-6,w:Math.abs(b.x-a.x)+12,h:Math.abs(b.y-a.y)+12,face:1})}return R}
 const txHit=(a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
 function txFont(px){return `800 ${Math.round(px)}px "Baloo 2",sans-serif`}
 // lay a caption out inside an area: shrink until it fits
@@ -3283,10 +3308,100 @@ $('txTo').onclick=()=>{const e=txSel();if(!e)return;e.len=Math.max(1,S.fi-e.at+1
 $('txDel').onclick=()=>{S.texts=S.texts.filter(o=>o.id!==TX.sel);TX.sel=null;$('txText').value='';txChanged()};
 $('txDone').onclick=()=>{TX.sel=null;$('txText').value='';renderText()};
 $('fxPlay9').onclick=()=>{$('playBtn').click()};
+/* ---------- V10: talking faces inside a background picture ---------- */
+var BGMAP=null;S.faces=S.faces||[];
+const FCE={sel:null,box:null,drag:null,adding:false,cache:new Map()};
+const FEX={none:['🙂','Normal'],happy:['😄','Happy'],wow:['😮','Wow'],angry:['😠','Angry'],sleepy:['😴','Sleepy']};
+const fcSel=()=>(S.faces||[]).find(F=>F.id===FCE.sel);
+// faces on the picture that is showing now, in stage units
+function facesNow(){const M=BGMAP;if(!M||!S.faces||!S.faces.length)return[];const W=M.iw*M.sc,H=M.ih*M.sc;
+  return S.faces.filter(F=>F.bg===M.k).map(F=>({F,x:M.dx+F.bx*W,y:M.dy+F.by*H,w:F.bw*W,h:F.bh*H,P:(u,v)=>[M.dx+u*W,M.dy+v*H],W,H}))}
+function fcTalking(F,g){if((F.talk||[]).some(([a,b])=>g>=a&&g<b))return true;const fps=S.fps||12;
+  return(S.sounds||[]).some(e=>e.kind==='voice'&&e.who==='f'+F.id&&g>=e.at&&g<e.at+Math.ceil((e.dur||1)*fps))}
+function fcExpr(F,g){let e='none';for(const x of (F.ex||[]).slice().sort((a,b)=>a.at-b.at))if(x.at<=g)e=x.e;return e}
+function fcPatch(F,M){const key=F.bx+','+F.by+','+F.bw+','+F.bh+','+M.k;let c=FCE.cache.get(F.id);if(c&&c.key===key)return c;
+  const im=M.img,m=.14,x0=Math.max(0,(F.bx-F.bw*m)*M.iw),y0=Math.max(0,(F.by-F.bh*m)*M.ih),x1=Math.min(M.iw,(F.bx+F.bw*(1+m))*M.iw),y1=Math.min(M.ih,(F.by+F.bh*(1+m))*M.ih),w=Math.max(2,Math.round(x1-x0)),h=Math.max(2,Math.round(y1-y0));
+  const cv2=document.createElement('canvas');cv2.width=w;cv2.height=h;const g=cv2.getContext('2d');g.drawImage(im,x0,y0,w,h,0,0,w,h);
+  const msk=g.createRadialGradient(w/2,h/2,Math.min(w,h)*.3,w/2,h/2,Math.max(w,h)*.55);msk.addColorStop(0,'rgba(0,0,0,1)');msk.addColorStop(1,'rgba(0,0,0,0)');g.globalCompositeOperation='destination-in';g.fillStyle=msk;g.fillRect(0,0,w,h);
+  c={key,c:cv2,u0:x0/M.iw,v0:y0/M.ih,u1:x1/M.iw,v1:y1/M.ih};FCE.cache.set(F.id,c);return c}
+function fcSkin(F,M){try{const c=document.createElement('canvas'),w=Math.max(4,Math.round(F.bw*M.iw)),h=Math.max(4,Math.round(F.bh*M.ih));c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(M.img,F.bx*M.iw,F.by*M.ih,w,h,0,0,w,h);
+    const o=g.getImageData(0,0,w,h).data,sk=skinOf(o,new Uint8Array(w*h),w,h);if(sk)return sk.map(Math.round);let r=0,gg=0,b=0,n=0;for(let i=0;i<w*h;i+=7){r+=o[i*4];gg+=o[i*4+1];b+=o[i*4+2];n++}return[r/n|0,gg/n|0,b/n|0]}catch(e){return[230,190,160]}}
+function drawFaces(g){const L=facesNow();if(!L.length)return;const t=S.tNow||0,live=S.play==='frames'||S.movieRec;
+  for(const G of L){const F=G.F,talk=fcTalking(F,g),ex=fcExpr(F,g),seed=(F.id%97)/9,sk=F.skin||[230,190,160],skin=`rgb(${sk[0]},${sk[1]},${sk[2]})`,dark=`rgb(${sk[0]*.55|0},${sk[1]*.45|0},${sk[2]*.45|0})`;
+    const ang=live&&F.move!==false?.016*Math.sin(t*1.1+seed)+(talk?.022*Math.sin(t*6.1+seed):0)+(ex==='wow'?-.03:0):0,dy=live&&F.move!==false?Math.sin(t*1.7+seed)*G.h*.006:0,[px,py]=G.P(F.bx+F.bw/2,F.by+F.bh);
+    ctx.save();
+    if(ang||dy){const pc=fcPatch(F,BGMAP),[ax,ay]=G.P(pc.u0,pc.v0),[bx,by]=G.P(pc.u1,pc.v1);ctx.translate(px,py+dy);ctx.rotate(ang);ctx.translate(-px,-py);ctx.drawImage(pc.c,ax,ay,bx-ax,by-ay)}
+    // eyes: blinks, sleepy lids, angry slant, happy smile-eyes
+    const blink=ex!=='wow'&&((t+seed*.7)%3.6)<.14,rx=Math.max(2,F.er*G.w),ry=rx*.8,cx=G.x+G.w/2;
+    for(const e of F.eyes){const [ex0,ey0]=G.P(e.u,e.v);let lid=blink?1:ex==='sleepy'?.55:0;
+      ctx.save();ctx.beginPath();ctx.ellipse(ex0,ey0,rx*1.2,ry*1.3,0,0,2*PI);ctx.clip();ctx.fillStyle=skin;
+      if(lid>0){const yb=ey0-ry*1.3+ry*2.6*lid;ctx.fillRect(ex0-rx*1.3,ey0-ry*1.4,rx*2.6,yb-(ey0-ry*1.4));ctx.strokeStyle=dark;ctx.lineWidth=Math.max(1.5,rx*.16);ctx.beginPath();ctx.moveTo(ex0-rx*1.1,yb);ctx.quadraticCurveTo(ex0,yb+ry*.25*(lid<1?1:.2),ex0+rx*1.1,yb);ctx.stroke()}
+      if(ex==='angry'&&!blink){const inner=ex0<cx?1:-1;ctx.beginPath();ctx.moveTo(ex0-rx*1.3,ey0-ry*1.4);ctx.lineTo(ex0+rx*1.3,ey0-ry*1.4);ctx.lineTo(ex0+rx*1.3,ey0+(inner>0?-ry*.05:-ry*.85));ctx.lineTo(ex0-rx*1.3,ey0+(inner>0?-ry*.85:-ry*.05));ctx.closePath();ctx.fill();ctx.strokeStyle=dark;ctx.lineWidth=Math.max(1.5,rx*.18);ctx.beginPath();ctx.moveTo(ex0-rx*1.2,ey0+(inner>0?-ry*.8:-ry*.1));ctx.lineTo(ex0+rx*1.2,ey0+(inner>0?-ry*.1:-ry*.8));ctx.stroke()}
+      if(ex==='happy'&&!blink){ctx.beginPath();ctx.ellipse(ex0,ey0+ry*1.35,rx*1.35,ry*1.05,0,0,2*PI);ctx.fill()}
+      ctx.restore()}
+    // mouth: opens while talking, round for wow, open smile for happy
+    const [mx,my]=G.P(F.mouth.u,F.mouth.v),mw=Math.max(4,F.mw*G.w);let mo=talk?Math.abs(.5+.5*Math.sin(t*16+seed)*Math.sin(t*5.3)):0;if(!live&&talk)mo=.6;
+    if(ex==='wow')mo=Math.max(mo,.7);const hh=mo*mw*.34;
+    if(ex==='happy'&&!talk){ctx.fillStyle='#3B0D16';ctx.beginPath();ctx.ellipse(mx,my-mw*.04,mw*.4,mw*.2,0,0,PI);ctx.closePath();ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(mx-mw*.3,my-mw*.04,mw*.6,mw*.06)}
+    else if(hh>1){const w2=ex==='wow'?mw*.24:mw*.4;ctx.fillStyle=skin;ctx.beginPath();ctx.ellipse(mx,my,mw*.46,Math.max(hh*.6,mw*.08),0,0,2*PI);ctx.fill();
+      ctx.fillStyle='#3B0D16';ctx.beginPath();ctx.ellipse(mx,my+hh*.15,w2,hh,0,0,2*PI);ctx.fill();ctx.save();ctx.clip();ctx.fillStyle='#C8475A';ctx.beginPath();ctx.ellipse(mx,my+hh*.95,w2*.7,hh*.55,0,0,2*PI);ctx.fill();ctx.restore();
+      ctx.strokeStyle=dark;ctx.lineWidth=Math.max(1.2,mw*.035);ctx.beginPath();ctx.ellipse(mx,my+hh*.15,w2,hh,0,0,2*PI);ctx.stroke()}
+    ctx.restore()}}
+// boxes and dots to place the face (only while editing)
+function drawFaceUI(){if(S.step!==4||S.play||S.movieRec||!$('faceCard')||$('faceCard').classList.contains('hidden'))return;const L=facesNow();ctx.save();if(S.camT)ctx.setTransform(S.camT);
+  for(const G of L){const on=G.F.id===FCE.sel;ctx.setLineDash([8,6]);ctx.lineWidth=on?3:2;ctx.strokeStyle=on?'#9B5DE5':'rgba(155,93,229,.6)';ctx.strokeRect(G.x,G.y,G.w,G.h);ctx.setLineDash([]);
+    ctx.fillStyle='#9B5DE5';ctx.font='800 14px "Baloo 2",sans-serif';ctx.fillText('👄 '+G.F.name,G.x+4,G.y-6);
+    if(!on)continue;const dot=(u,v,c,lab)=>{const [x,y]=G.P(u,v);ctx.fillStyle=c;ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,9,0,2*PI);ctx.fill();ctx.stroke();ctx.fillStyle='#2B2340';ctx.fillText(lab,x+12,y+5)};
+    const rx=G.F.er*G.w;G.F.eyes.forEach((e,i)=>{const [x,y]=G.P(e.u,e.v);ctx.strokeStyle='#00BBF9';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y,rx,rx*.8,0,0,2*PI);ctx.stroke();dot(e.u,e.v,'#00BBF9',i?'eye':'eye')});
+    const [mx,my]=G.P(G.F.mouth.u,G.F.mouth.v);ctx.strokeStyle='#F15BB5';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(mx,my,G.F.mw*G.w/2,G.F.mw*G.w*.15,0,0,2*PI);ctx.stroke();dot(G.F.mouth.u,G.F.mouth.v,'#F15BB5','mouth')}
+  if(FCE.box){const b=FCE.box;ctx.setLineDash([8,6]);ctx.strokeStyle='#9B5DE5';ctx.lineWidth=3;ctx.strokeRect(Math.min(b.x0,b.x1),Math.min(b.y0,b.y1),Math.abs(b.x1-b.x0),Math.abs(b.y1-b.y0));ctx.setLineDash([])}
+  ctx.restore()}
+function fcCardSync(){const show=S.step===4&&(S.mode==='photo'||String(bgAt(Math.max(0,S.fi)).bg||'')[0]==='u');$('faceCard').classList.toggle('hidden',!show);$('fcLenRow').style.display=S.mode==='photo'?'flex':'none';document.body.classList.toggle('photoMode',S.mode==='photo');if(show)renderFaces()}
+function renderFaces(){const F=fcSel();$('fcList').innerHTML=(S.faces||[]).map(x=>`<div class="bgchip${x.id===FCE.sel?' on':''}" data-id="${x.id}">👄 ${esc(x.name)}<button class="x" data-x="${x.id}" aria-label="Remove face">✕</button></div>`).join('')||'<span class="tiny">No faces yet</span>';
+  $('fcAdd').classList.toggle('on',FCE.adding);$('fcEdit').classList.toggle('hidden',!F);if(!F)return;$('fcEditT').textContent='👄 '+F.name+': drag the dots onto the eyes and the mouth';$('fcEye').value=Math.round(F.er*100);$('fcMouth').value=Math.round(F.mw*100);$('fcMove').checked=F.move!==false;
+  const ex=fcExpr(F,Math.max(0,S.fi));$('fcEx').innerHTML=Object.entries(FEX).map(([k,[e,n]])=>`<button class="mini tag${ex===k?' on':''}" data-e="${k}">${e} ${n}</button>`).join('')}
+function fcChanged(){renderFaces();bgThumbs();renderKeys();autoSave(true)}
+const rawL=e=>{const r=cv.getBoundingClientRect(),v=viewOn()?V:{z:1,x:0,y:0};const x=(e.clientX-r.left)*LW/r.width/v.z+v.x+(S.cam||0),y=(e.clientY-r.top)*LH/r.height/v.z+v.y;return[x,y]};
+cv.addEventListener('pointerdown',e=>{if(S.step!==4||S.play||$('faceCard').classList.contains('hidden'))return;const [x,y]=rawL(e),M=BGMAP,photo=S.mode==='photo';
+  const stop=()=>{e.stopImmediatePropagation();e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}};
+  if(FCE.adding&&M){FCE.box={x0:x,y0:y,x1:x,y1:y};stop();return}
+  const L=facesNow(),sel=L.find(G=>G.F.id===FCE.sel);
+  if(sel){const pts=[...sel.F.eyes.map((p,i)=>['e'+i,p]),['m',sel.F.mouth]];for(const [k,p] of pts){const [px,py]=sel.P(p.u,p.v);if(Math.hypot(px-x,py-y)<16){FCE.drag={k,G:sel};stop();return}}}
+  const hit=L.slice().reverse().find(G=>x>=G.x&&x<=G.x+G.w&&y>=G.y&&y<=G.y+G.h);if(hit){FCE.sel=hit.F.id;renderFaces();stop();return}
+  if(photo)stop()},{capture:true});
+window.addEventListener('pointermove',e=>{if(!FCE.box&&!FCE.drag)return;const [x,y]=rawL(e);if(FCE.box){FCE.box.x1=x;FCE.box.y1=y;return}
+  const {k,G}=FCE.drag,u=(x-G.P(0,0)[0])/G.W,v=(y-G.P(0,0)[1])/G.H,p=k==='m'?G.F.mouth:G.F.eyes[+k.slice(1)];p.u=u;p.v=v});
+window.addEventListener('pointerup',()=>{if(FCE.drag){FCE.drag=null;fcChanged();return}if(!FCE.box)return;const b=FCE.box,M=BGMAP;FCE.box=null;FCE.adding=false;
+  const w=Math.abs(b.x1-b.x0),h=Math.abs(b.y1-b.y0);if(!M||w<16||h<16){toast('Drag a bigger box around the face');renderFaces();return}
+  const W=M.iw*M.sc,H=M.ih*M.sc,bx=(Math.min(b.x0,b.x1)-M.dx)/W,by=(Math.min(b.y0,b.y1)-M.dy)/H,bw=w/W,bh=h/H;
+  const F={id:Date.now()%1e7,name:'Face '+((S.faces||[]).length+1),bg:M.k,bx,by,bw,bh,eyes:[{u:bx+bw*.32,v:by+bh*.44},{u:bx+bw*.68,v:by+bh*.44}],mouth:{u:bx+bw*.5,v:by+bh*.76},er:.09,mw:.3,move:true,talk:[],ex:[]};
+  F.skin=fcSkin(F,M);(S.faces=S.faces||[]).push(F);FCE.sel=F.id;fcChanged();toast('👄 Now drag the blue dots onto the eyes and the pink dot onto the mouth')});
+$('fcAdd').onclick=()=>{if(!BGMAP){toast('First pick a picture as this scene\'s background (🖼️ Scene below)');return}FCE.adding=!FCE.adding;renderFaces();if(FCE.adding)toast('Drag a box around a face on the stage')};
+$('fcList').onclick=e=>{const x=e.target.closest('[data-x]');if(x){S.faces=S.faces.filter(F=>F.id!==+x.dataset.x);if(FCE.sel===+x.dataset.x)FCE.sel=null;fcChanged();return}const c=e.target.closest('[data-id]');if(c){FCE.sel=+c.dataset.id;renderFaces()}};
+$('fcEye').oninput=()=>{const F=fcSel();if(F){F.er=$('fcEye').value/100;autoSave()}};
+$('fcMouth').oninput=()=>{const F=fcSel();if(F){F.mw=$('fcMouth').value/100;autoSave()}};
+$('fcMove').onchange=()=>{const F=fcSel();if(F){F.move=$('fcMove').checked;autoSave(true)}};
+$('fcTalk').onclick=()=>{const F=fcSel();if(!F)return;const g=Math.max(0,S.fi);F.talk=(F.talk||[]).filter(([a,b])=>!(g>=a&&g<b));F.talk.push([g,Math.max(g+1,chN())]);fcChanged();toast('👄 Talks from here (tap 🤐 where it should stop)')};
+$('fcHush').onclick=()=>{const F=fcSel();if(!F)return;const g=Math.max(0,S.fi);F.talk=(F.talk||[]).map(([a,b])=>g>a&&g<b?[a,g]:[a,b]).filter(([a,b])=>b>a);fcChanged();toast('🤐 Stops here')};
+$('fcTalkClr').onclick=()=>{const F=fcSel();if(F){F.talk=[];fcChanged()}};
+$('fcEx').onclick=e=>{const b=e.target.closest('[data-e]');const F=fcSel();if(!b||!F)return;const g=Math.max(0,S.fi);F.ex=(F.ex||[]).filter(x=>x.at!==g);F.ex.push({at:g,e:b.dataset.e});fcChanged()};
+$('fcDel').onclick=()=>{S.faces=S.faces.filter(F=>F.id!==FCE.sel);FCE.sel=null;fcChanged()};
+$('fcDone').onclick=()=>{FCE.sel=null;renderFaces()};
+// a project that is just a picture with people in it: blank frames carry the timeline
+function photoFrames(sec){const n=Math.max(2,Math.round(sec*S.fps));S.keys=Array.from({length:n},()=>({pose:newPose(),sw:null,face:'none',chatter:false,img:'',vis:null}));S.thumbQ=S.keys.map((_,i)=>i);S.fi=0}
+function photoStart(f){const im=new Image();im.onload=()=>{stopPlay();const id=++BG.n+BG.base;BGF[id]={id,name:f.name,url:im.src,img:im,blob:f,isBg:true};
+    S.mode='photo';S.src=null;S.rig=null;S.joints=null;S.part=null;S.pose=newPose();S.face='none';S.chatter=false;S.fps=Math.max(S.fps||12,24);$('fps').value=S.fps;$('fpsVal').textContent=S.fps+' fps';
+    S.bgs=[{at:0,bg:'u'+id,fit:'fit'}];{const c=chA();if(/^Buddy/.test(c.name)){c.name='Photo';c.emo='🖼️'}}S.bg='u'+id;photoFrames(+$('fcLen').value||5);goStep(4);selectFrame(0);FCE.adding=true;fcCardSync();renderBgScenes();renderChars();autoSave(true);
+    toast('🖼️ Picture is on the stage. Drag a box around a face to make it talk')};im.src=URL.createObjectURL(f)}
+$('photoBtn').onclick=()=>$('photoFile').click();
+$('photoFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f&&f.type.startsWith('image/'))photoStart(f)};
+$('fcLen').onchange=()=>{if(S.mode!=='photo')return;photoFrames(+$('fcLen').value);selectFrame(0);renderKeys();autoSave(true)};
+
 function renderCuts(){if(S.step!==6)return;const B=(shot,on,lab)=>`<button class="mini tag" data-shot="${shot}" data-on="${on}">${lab}</button>`;
   let h=`<div class="row" style="gap:6px">${B('wide',-1,'🏞️ Everyone (wide)')}${CH.list.length>1?B('med',-1,'👥 Everyone (medium)'):''}${B('scene',-1,'↩️ Back to scene camera')}</div>`;
-  CH.list.forEach((c,i)=>{h+=`<div class="row" style="gap:6px;align-items:center"><span class="tiny" style="min-width:80px">${esc(c.emo)} ${esc(c.name)}</span>${B('med',i,'🧍 Medium')}${B('close',i,'🙂 Close-up')}${B('xclose',i,'👀 Very close')}</div>`});
-  $('cmCuts').innerHTML=h;const nm=x=>x.shot==='scene'?'↩️ Scene camera':`${SHOTS[x.shot][0]} ${SHOTS[x.shot][1]}${x.on>=0&&CH.list[x.on]?' · '+CH.list[x.on].emo+' '+CH.list[x.on].name:' · everyone'}${x.punch?' 💥':''}`;
+  CH.list.forEach((c,i)=>{const st=c===chA()?S:c.s||{};if(st.mode==='photo')return;h+=`<div class="row" style="gap:6px;align-items:center"><span class="tiny" style="min-width:80px">${esc(c.emo)} ${esc(c.name)}</span>${B('med',i,'🧍 Medium')}${B('close',i,'🙂 Close-up')}${B('xclose',i,'👀 Very close')}</div>`});
+  (S.faces||[]).forEach(F=>{h+=`<div class="row" style="gap:6px;align-items:center"><span class="tiny" style="min-width:80px">👄 ${esc(F.name)}</span>${B('med',100+F.id,'🧍 Medium')}${B('close',100+F.id,'🙂 Close-up')}${B('xclose',100+F.id,'👀 Very close')}</div>`});
+  $('cmCuts').innerHTML=h;const nm=x=>x.shot==='scene'?'↩️ Scene camera':`${SHOTS[x.shot][0]} ${SHOTS[x.shot][1]}${x.on>=100?' · 👄 '+(((S.faces||[]).find(F=>F.id===x.on-100)||{}).name||'face'):x.on>=0&&CH.list[x.on]?' · '+CH.list[x.on].emo+' '+CH.list[x.on].name:' · everyone'}${x.punch?' 💥':''}`;
   $('cmCutList').innerHTML=(S.shots||[]).slice().sort((a,b)=>a.at-b.at).map(x=>`<div class="bgchip" data-go="${x.at}">✂️ ${(x.at/S.fps).toFixed(1)}s ${esc(nm(x))}<button class="x" data-x="${x.id}" aria-label="Remove cut">✕</button></div>`).join('')||'<span class="tiny">No cuts yet: the scene camera films everything</span>'}
 $('cmCuts').onclick=e=>{const b=e.target.closest('[data-shot]');if(!b)return;if(!S.keys.length){toast('Make some frames first in 4 · Animate');return}const at=Math.max(0,S.fi);
   S.shots=(S.shots||[]).filter(x=>x.at!==at);S.shots.push({id:Date.now()%1e9,at,shot:b.dataset.shot,on:+b.dataset.on,punch:$('cmPunch').checked&&b.dataset.shot!=='scene'});renderCuts();renderKeys();autoSave(true);toast(`✂️ Cut at ${(at/S.fps).toFixed(1)} s`)};
@@ -3354,7 +3469,7 @@ function renderSound(){if(S.step!==10)return;const sel=sndSel();
   $('sndList').innerHTML=(S.sounds||[]).slice().sort((a,b)=>a.at-b.at).map(e=>`<div class="bgchip${e.id===SND.sel?' on':''}" data-id="${e.id}">${SNDK[e.kind].e} ${esc(e.name.slice(0,20))} · ${(e.at/S.fps).toFixed(1)}s<button class="x" data-x="${e.id}" aria-label="Remove">✕</button></div>`).join('')||'<span class="tiny">No sounds yet</span>';
   $('sndEdit').classList.toggle('hidden',!sel);if(!sel)return;
   $('sndEditT').textContent=`${SNDK[sel.kind].e} ${sel.name} · ${(sel.dur||0).toFixed(1)} s`;$('sndVol').value=Math.round((sel.vol??1)*100);$('sndLoop').classList.toggle('on',!!sel.loop);
-  $('sndTalkRow').innerHTML=sel.kind==='voice'?'<span class="tiny">Who is talking? Their mouth moves while this plays:</span>'+CH.list.map((c,i)=>`<button class="mini tag${sel.who===i?' on':''}" data-who="${i}">${esc(c.emo)} ${esc(c.name)}</button>`).join(''):''}
+  $('sndTalkRow').innerHTML=sel.kind==='voice'?'<span class="tiny">Who is talking? Their mouth moves while this plays:</span>'+CH.list.map((c,i)=>(c===chA()?S:c.s||{}).mode==='photo'?'':`<button class="mini tag${sel.who===i?' on':''}" data-who="${i}">${esc(c.emo)} ${esc(c.name)}</button>`).join('')+(S.faces||[]).map(F=>`<button class="mini tag${sel.who==='f'+F.id?' on':''}" data-who="f${F.id}">👄 ${esc(F.name)}</button>`).join(''):''}
 function sndChanged(){renderSound();renderKeys();autoSave(true)}
 async function sndAdd(o){if(!S.keys.length){toast('Make some frames first in 4 · Animate');return}const e={id:Date.now()%1e9+Math.floor(Math.random()*1e3),at:o.at??Math.max(0,S.fi),vol:1,...o};
   try{const b=await sndBuf(e);e.dur=b?b.duration:1}catch(err){toast('Hmm, I could not read that sound file');return}
@@ -3375,7 +3490,7 @@ $('sndLoop').onclick=()=>{const e=sndSel();if(e){e.loop=!e.loop;sndChanged()}};
 $('sndTest').onclick=()=>{const e=sndSel();if(e)sndPreview(e)};
 $('sndDel').onclick=()=>{S.sounds=S.sounds.filter(o=>o.id!==SND.sel);SND.sel=null;sndChanged()};
 // voice: make that character's mouth move (chatter) on the frames the voice covers
-$('sndTalkRow').onclick=e=>{const b=e.target.closest('[data-who]');const v=sndSel();if(!b||!v)return;const ci=+b.dataset.who,a=chA();chSave(a);
+$('sndTalkRow').onclick=e=>{const b=e.target.closest('[data-who]');const v=sndSel();if(!b||!v)return;if(b.dataset.who[0]==='f'){const w=b.dataset.who;if(typeof v.who==='number'&&CH.list[v.who]){const c=CH.list[v.who],ks=c===chA()?S.keys:c.s.keys||[];for(let g=v.at;g<v.at+sndFrames(v)&&g<ks.length;g++)ks[g].chatter=false}v.who=v.who===w?null:w;sndChanged();toast(v.who?'👄 That face talks while this plays':'Mouth moves off');return}const ci=+b.dataset.who,a=chA();chSave(a);
   const mark=(c,on)=>{const ks=c===a?S.keys:c.s.keys||[];for(let g=v.at;g<v.at+sndFrames(v)&&g<ks.length;g++)ks[g].chatter=on};
   if(v.who!=null&&CH.list[v.who])mark(CH.list[v.who],false);v.who=v.who===ci?null:ci;if(v.who!=null)mark(CH.list[ci],true);
   if(S.keys[S.fi])S.chatter=!!S.keys[S.fi].chatter;sndChanged();toast(v.who!=null?`👄 ${CH.list[ci].name} talks while this plays`:'Mouth moves off')};
@@ -3610,7 +3725,7 @@ function finfoUpd(){const e=$('finfo');if(!e)return;const N=Math.max(chN(),S.key
 const CHE=['🧒','👧','🧔','🐶','🐱','🤖','👵','🦸'],CHMAX=4;
 const CHF=['pose','keys','fi','face','chatter','joints','rig','hair','keyIdx','thumbQ','thumbFor','sideR','sideL','groundY','src','mode',
   // V10: a character made from one picture keeps its own picture, dots and cut
-  'srcOrig','w','h','ox','oy','alpha','srcData','part','partFor','jver','layers','ovl','counts','ctr','cur','undo','redo','skin','cover','headAl','turn','actLog','startRx','pop'];
+  'sit','srcOrig','w','h','ox','oy','alpha','srcData','part','partFor','jver','layers','ovl','counts','ctr','cur','undo','redo','skin','cover','headAl','turn','actLog','startRx','pop'];
 const KBASE_SLOTS=KSLOTS.slice(0,KBASE).map(x=>({...x}));
 var CH={list:[],cur:0,seq:1,other:false,N:0,gi:0,fiA:-1,thumbDirty:false};
 function chNew(name,emo){return{name,emo,K:null,KSLOTS:null,KS:null,s:{},place:{x:0,s:1,auto:true},z:0,step:2}}
@@ -3632,19 +3747,19 @@ function chDrawOthers(t,side){if(CH.list.length<2)return;const a=chA(),za=a.z||0
   for(const i of ord){const c=CH.list[i],behind=(c.z||0)<za||((c.z||0)===za&&i<ia);if(behind!==(side<0))continue;chDrawOne(c,t)}}
 function chDrawOne(c,t){withChar(c,()=>{if(!S.rig)chEnsureRig();if(!S.rig)return;
   let P,fr=null;if(S.play==='frames'&&S.keys.length)P=currentPose(t);else if(S.keys.length){fr=S.keys[Math.min(Math.max(CH.fiA,0),S.keys.length-1)];P=fr.pose}else P=S.pose||newPose();
-  ctx.save();chPlace(c);const f=fk(P);camNote(c,P);if(!CH.noEll){ctx.fillStyle='rgba(43,35,64,.15)';ctx.beginPath();ctx.ellipse(f.jp.hip[0],(S.groundY||GROUND)+6,(S.rig.kit?260:S.w)*.33,12,0,0,2*PI);ctx.fill()}
+  ctx.save();chPlace(c);const f=fk(P);camNote(c,P);if(!CH.noEll&&!S.sit){ctx.fillStyle='rgba(43,35,64,.15)';ctx.beginPath();ctx.ellipse(f.jp.hip[0],(S.groundY||GROUND)+6,(S.rig.kit?260:S.w)*.33,12,0,0,2*PI);ctx.fill()}
   try{drawScene(P,fr,t)}finally{ctx.restore()}})}
 // get a character ready to move (parts kit or one picture)
-function chEnsureRig(){try{if(S.mode==='kit'){if(K.joints&&(K.st.torso.items.length||K.st.head.items.length))buildKitRig()}else if(S.src&&S.joints){if(!S.part||S.partFor!==S.jver)autoCut();buildRig()}}catch(e){console.warn('rig',e)}}
+function chEnsureRig(){if(S.mode==='photo')return;try{if(S.mode==='kit'){if(K.joints&&(K.st.torso.items.length||K.st.head.items.length))buildKitRig()}else if(S.src&&S.joints){if(!S.part||S.partFor!==S.jver)autoCut();buildRig()}}catch(e){console.warn('rig',e)}}
 // thumbnails for the other rows, one per frame drawn
 function chThumbOther(t){const c=CH.list.find(c=>c!==chA()&&c.s.thumbQ&&c.s.thumbQ.length&&c.s.rig);if(!c)return false;
   withChar(c,()=>{const i=S.thumbQ.shift(),fr=S.keys[i];if(fr){ctx.setTransform(dpr,0,0,dpr,-S.cam*dpr,0);drawBG(i);drawScene(fr.pose,fr,t);fr.img=thumb();CH.thumbDirty=true}});return true}
 // V10: space characters by their real widths so they never stand on top of each other
 function chSpread(){const n=CH.list.length,base=n<=1?1:n===2?.85:n===3?.72:.62,a=chA();
-  const wOf=c=>{const st=c===a?S:c.s||{};return Math.max(CHARH*.3,st.mode==='kit'||!st.src?CHARH*.45:(st.w||CHARH*.45))};
+  const wOf=c=>{const st=c===a?S:c.s||{};if(st.mode==='photo')return 0;return Math.max(CHARH*.3,st.mode==='kit'||!st.src?CHARH*.45:(st.w||CHARH*.45))};
   const W=CH.list.map(wOf),sum=W.reduce((x,y)=>x+y,0),sc=n<=1?1:Math.min(base,LW*.96/(sum*1.25));let x=-sum*sc*1.25/2;
   CH.list.forEach((c,i)=>{const w=W[i]*sc*1.25;if(c.place.auto!==false){c.place.s=sc;c.place.x=n<=1?0:Math.round(x+w/2)}x+=w})}
-function renderChars(){const bar=$('charBar'),show=S.step>=2&&(S.mode==='kit'||!!S.src);bar.classList.toggle('hidden',!show);
+function renderChars(){const bar=$('charBar'),show=S.step>=2&&(S.mode==='kit'||S.mode==='photo'||!!S.src);bar.classList.toggle('hidden',!show);
   bar.innerHTML=CH.list.map((c,i)=>`<button class="ctab${i===CH.cur?' on':''}" data-c="${i}" title="Work on ${esc(c.name)}"><span class="ce">${esc(c.emo)}</span>${esc(c.name)}${CH.list.length>1?`<span class="cx${CH.delI===i&&Date.now()-chDelArm<3000?' arm':''}" data-delc="${i}" role="button" title="Remove ${esc(c.name)}" aria-label="Remove ${esc(c.name)}">${CH.delI===i&&Date.now()-chDelArm<3000?'Remove?':'✕'}</span>`:''}</button>`).join('')+(CH.list.length<CHMAX?'<button class="ctab add" data-add="1" title="Add another character (up to 4)">➕</button>':'');
   const c=chA();$('chEmoNow').textContent=c.emo;if(document.activeElement!==$('chName'))$('chName').value=c.name;
   $('chEmos').innerHTML=CHE.map(e=>`<button class="mini${e===c.emo?' on':''}" data-e="${e}" style="font-size:20px">${e}</button>`).join('');
@@ -3694,11 +3809,13 @@ function curScene(){return bgAt(Math.max(0,S.fi))}
 function drawBG(g){const e=bgAt(g!=null?g:(CH.gi||0))||{bg:S.bg},k=String(e.bg||'park');
   if(k.startsWith('c:')){ctx.fillStyle=k.slice(2);ctx.fillRect(BGX.ox,Math.min(0,BGX.oy),1000*BGX.s,Math.max(LH,700*BGX.s)+10);return}
   if(k[0]==='u'){const f=BGF[+k.slice(1)];if(f&&f.img){const im=f.img,X=BGX.ox,W=1000*BGX.s,Y=0,H=LH,iw=im.width,ih=im.height;
-      const cover=()=>{const sc=Math.max(W/iw,H/ih);ctx.drawImage(im,X+(W-iw*sc)/2,Y+(H-ih*sc)/2,iw*sc,ih*sc)};
-      if(e.fit==='fit'){ctx.save();ctx.filter='blur(22px) brightness(.85)';cover();ctx.restore();const sc=Math.min(W/iw,H/ih);ctx.drawImage(im,X+(W-iw*sc)/2,Y+(H-ih*sc)/2,iw*sc,ih*sc)}else cover();return}}
+      const cover=()=>{const sc=Math.max(W/iw,H/ih);ctx.drawImage(im,X+(W-iw*sc)/2,Y+(H-ih*sc)/2,iw*sc,ih*sc);return sc};let sc;
+      if(e.fit==='fit'){ctx.save();ctx.filter='blur(22px) brightness(.85)';cover();ctx.restore();sc=Math.min(W/iw,H/ih);ctx.drawImage(im,X+(W-iw*sc)/2,Y+(H-ih*sc)/2,iw*sc,ih*sc)}else sc=cover();
+      BGMAP={k,img:im,iw,ih,sc,dx:X+(W-iw*sc)/2,dy:Y+(H-ih*sc)/2};try{drawFaces(g!=null?g:(CH.gt||0))}catch(err){console.warn('faces',err)}return}}
+  BGMAP=null;
   ctx.drawImage(bgImg(k[0]==='u'?'park':k),BGX.ox,BGX.oy,1000*BGX.s,700*BGX.s)}
 function bgThumbs(){S.thumbQ=S.keys.map((_,i)=>i);CH.list.forEach(c=>{if(c!==chA()&&c.s.keys)c.s.thumbQ=c.s.keys.map((_,i)=>i)})}
-function renderBgScenes(){const cs=curScene(),name=b=>{const k=String(b.bg);if(k.startsWith('c:'))return`<span style="display:inline-block;width:40px;height:24px;border-radius:5px;border:2px solid var(--ink);background:${esc(k.slice(2))}"></span>`;if(k[0]==='u'){const f=BGF[+k.slice(1)];return f?`<img alt="" src="${f.url}">`:'🖼️'}const pl=PLACES.find(p=>p[0]===k);return pl?esc(pl[1])+' '+esc(pl[2]):esc(k)};
+function renderBgScenes(){try{fcCardSync()}catch(e){}const cs=curScene(),name=b=>{const k=String(b.bg);if(k.startsWith('c:'))return`<span style="display:inline-block;width:40px;height:24px;border-radius:5px;border:2px solid var(--ink);background:${esc(k.slice(2))}"></span>`;if(k[0]==='u'){const f=BGF[+k.slice(1)];return f?`<img alt="" src="${f.url}">`:'🖼️'}const pl=PLACES.find(p=>p[0]===k);return pl?esc(pl[1])+' '+esc(pl[2]):esc(k)};
   $('bgScenes').innerHTML=S.bgs.map((b,i)=>`<div class="bgchip${b===cs?' on':''}" data-i="${i}" title="Go to frame ${b.at+1}"><span style="width:12px;height:12px;border-radius:50%;background:${SCOL[i%SCOL.length]}"></span>Scene ${i+1} · frame ${b.at+1} ${name(b)}${i?`<button class="x" data-x="${i}" aria-label="Remove scene ${i+1}">✕</button>`:''}</div>`).join('');
   $('bgUps').innerHTML=Object.values(BGF).map(f=>`<span class="bgup"><img class="bgthumb${cs.bg==='u'+f.id?' on':''}" data-u="${f.id}" alt="${esc(f.name)}" title="Use ${esc(f.name)} for this scene" src="${f.url}"><button class="x" data-delu="${f.id}" title="Delete this background picture" aria-label="Delete background picture">✕</button></span>`).join('');
   $('bgFitBtn').innerHTML=`<span class="e">↔️</span>${cs.fit==='fit'?'Fit (whole picture)':'Fill (no gaps)'}`;$('bgFitBtn').disabled=String(cs.bg)[0]!=='u'}
@@ -3716,7 +3833,7 @@ function chLoadAll(p,fm){const me=chA();me.place={x:0,s:1,auto:true};me.z=0;CH.s
   if(!p.chars||!p.chars.length)return;const ci=Math.min(p.cur||0,p.chars.length-1),A=p.chars[ci];Object.assign(me,{name:A.name||'Buddy 1',emo:A.emo||CHE[0],place:A.place||me.place,z:A.z||0,step:A.step||2});
   if(p.chars.length<2)return;chSave(me);const L=[];
   p.chars.forEach((d,i)=>{if(i===ci){L.push(me);return}const c=chNew(d.name||'Buddy',d.emo||CHE[i]);c.place=d.place||{x:0,s:1,auto:true};c.z=d.z||0;c.step=Math.min(4,Math.max(2,d.step||2));chFresh(c,d.uid||0);
-    chLoad(c);kitReset();K.snap=true;K.fmap=fm;K.uid=d.uid||0;try{restoreK(d.kit)}catch(e){console.warn('char',e)}if(d.pic)picApply(d.pic,fm);else{S.mode='kit';S.src=null}S.keys=(d.keys||[]).map(k=>({...k,img:''}));S.fi=S.keys.length?0:-1;S.thumbQ=S.keys.map((_,i)=>i);if(d.pose)S.pose=clonePose(d.pose);
+    chLoad(c);kitReset();K.snap=true;K.fmap=fm;K.uid=d.uid||0;try{restoreK(d.kit)}catch(e){console.warn('char',e)}if(d.pic)picApply(d.pic,fm);else if(d.photo){S.mode='photo';S.src=null;S.rig=null}else{S.mode='kit';S.src=null}S.sit=!!d.sit;S.keys=(d.keys||[]).map(k=>({...k,img:''}));S.fi=S.keys.length?0:-1;S.thumbQ=S.keys.map((_,i)=>i);if(d.pose)S.pose=clonePose(d.pose);
     for(const f of CHF)c.s[f]=S[f];chLoad(me);L.push(c)});
   CH.list=L;CH.cur=ci;CH.seq=1+Math.max(0,...p.chars.map(d=>Math.floor((d.uid||0)/1e6)))}
 /* ================= 3D model (.glb) from a free open-source generator (Microsoft TRELLIS, MIT; StdGEN for anime) =================
@@ -3969,14 +4086,14 @@ function picApply(pc,fm){const f=fm[pc.src];if(!f||!f.img)return false;const w=p
   if(pc.startRx!=null)S.startRx=pc.startRx;if(pc.sideL)S.sideL=pc.sideL;if(pc.sideR)S.sideR=pc.sideR;
   const pf=pc.part&&fm[pc.part];if(pf&&pf.img){PICF[pc.part]=pf;const q=document.createElement('canvas');q.width=w;q.height=h;const qg=q.getContext('2d',{willReadFrequently:true});qg.drawImage(pf.img,0,0);const d=qg.getImageData(0,0,w,h).data,part=new Uint8Array(w*h);for(let i=0;i<w*h;i++)part[i]=d[i*4];part._pf={h:picHash(part),fid:pc.part};S.part=part;S.partFor=S.jver}
   return true}
-const projReady=()=>S.step>=2&&(S.mode==='kit'||!!(S.src&&S.joints));
+const projReady=()=>S.step>=2&&(S.mode==='kit'||S.mode==='photo'&&S.keys.length>0||!!(S.src&&S.joints));
 const skOf=f=>f.sk||(f.sk=Date.now().toString(36)+Math.random().toString(36).slice(2,9));
 function projIds(){const ids=new Set(K.files.map(f=>f.id));KSLOTS.forEach(s=>K.st[s.k].items.forEach(it=>ids.add(it.f.id)));return[...ids]}
 function projState(){const a=chA();chSave(a);
-  const one=c=>withChar(c,()=>{const pic=picRefs();return{name:c.name,emo:c.emo,place:c.place,z:c.z||0,step:c===a?S.step:c.step,uid:K.uid,kit:snapK(),pic,ids:[...projIds(),...(pic?[pic.src,pic.part].filter(Boolean):[])],keys:S.keys.map(({img,...r})=>r),pose:S.pose}});
+  const one=c=>withChar(c,()=>{const pic=picRefs();return{sit:!!S.sit,photo:S.mode==='photo'?1:0,name:c.name,emo:c.emo,place:c.place,z:c.z||0,step:c===a?S.step:c.step,uid:K.uid,kit:snapK(),pic,ids:[...projIds(),...(pic?[pic.src,pic.part].filter(Boolean):[])],keys:S.keys.map(({img,...r})=>r),pose:S.pose}});
   const chars=CH.list.map(one),A=chars[CH.cur],bgIds=S.bgs.map(b=>String(b.bg)).filter(k=>k[0]==='u'&&BGF[+k.slice(1)]).map(k=>+k.slice(1));
   const pfIds=(S.props||[]).map(p=>p.fid).filter(id=>PF[id]).concat((S.sounds||[]).map(e=>e.fid).filter(id=>id&&SNDF[id])),ids=[...new Set([...chars.flatMap(c=>c.ids),...bgIds,...pfIds])].filter(id=>FM(id));
-  return{v:3,app:'wigglebuddy',fmt:FMT.key,step:S.step,uid:K.uid,kit:A.kit,files:ids.map(id=>{const f=FM(id);return{id,name:f.name,sk:skOf(f),tv:f.tv?1:0,glb:f.glb?1:0,bg:f.isBg?1:0,pf:f.isProp?1:0,pic:PICF[id]?1:0,snd:SNDF[id]?1:0}}),keys:A.keys,pose:S.pose,fps:S.fps,smooth:!!S.smooth,bg:S.bgs[0].bg,bgs:S.bgs,vfx:S.vfx||[],props:S.props||[],texts:S.texts||[],shots:S.shots||[],sounds:S.sounds||[],duck:S.duck!==false,cur:CH.cur,chars:chars.map(({ids,...r})=>r)}}
+  return{v:3,app:'wigglebuddy',fmt:FMT.key,step:S.step,uid:K.uid,kit:A.kit,files:ids.map(id=>{const f=FM(id);return{id,name:f.name,sk:skOf(f),tv:f.tv?1:0,glb:f.glb?1:0,bg:f.isBg?1:0,pf:f.isProp?1:0,pic:PICF[id]?1:0,snd:SNDF[id]?1:0}}),keys:A.keys,pose:S.pose,fps:S.fps,smooth:!!S.smooth,bg:S.bgs[0].bg,bgs:S.bgs,vfx:S.vfx||[],props:S.props||[],texts:S.texts||[],shots:S.shots||[],faces:S.faces||[],sounds:S.sounds||[],duck:S.duck!==false,cur:CH.cur,chars:chars.map(({ids,...r})=>r)}}
 const fileBlob=f=>f.blob?Promise.resolve(f.blob):f.blobP?f.blobP:fetch(f.url).then(r=>r.blob()).then(b=>(f.blob=b));
 const PS={last:'',busy:false,have:new Set(),restoring:false,be:null,map:{},lastT:0};
 function setStat(t,ok){const e=$('saveStat');if(e){e.textContent=t;e.classList.toggle('ok',!!ok)}}
@@ -4026,9 +4143,9 @@ async function loadProject(p,getBlob){
     if(p.fmt&&FMTS[p.fmt]&&FMT.key!==p.fmt)setFormat(p.fmt);
     const fm=K.fmap={};for(const x of p.files){const b=await getBlob(x);if(!b)continue;const url=URL.createObjectURL(b);if(x.snd){fm[x.id]={id:x.id,name:x.name,blob:b,sk:x.sk,snd:true};SNDF[x.id]=fm[x.id];sndN=Math.max(sndN,x.id);continue}if(x.glb){fm[x.id]={id:x.id,name:x.name,url,blob:b,sk:x.sk,tv:true,glb:true};continue}let img;try{img=await loadImg(url)}catch(e){continue}fm[x.id]={id:x.id,name:x.name,url,img,blob:b,sk:x.sk,tv:!!x.tv};if(x.bg){fm[x.id].isBg=true;BGF[x.id]=fm[x.id];BG.n=Math.max(BG.n,x.id-BG.base)}if(x.pf){fm[x.id].isProp=true;PF[x.id]=fm[x.id];PFN.n=Math.max(PFN.n,x.id-PFN.base)}}
     K.uid=Math.max(p.uid||0,...Object.keys(fm).map(Number),0);restoreK(p.kit);
-    {const A0=p.chars&&p.chars[Math.min(p.cur||0,p.chars.length-1)];if(A0&&A0.pic)picApply(A0.pic,fm)}
+    {const A0=p.chars&&p.chars[Math.min(p.cur||0,p.chars.length-1)];if(A0&&A0.pic)picApply(A0.pic,fm);if(A0&&A0.photo){S.mode='photo';S.src=null;S.rig=null}S.sit=!!(A0&&A0.sit)}
     S.keys=(p.keys||[]).map(k=>({...k,img:''}));S.fi=S.keys.length?0:-1;S.thumbQ=S.keys.map((_,i)=>i);
-    if(p.pose)S.pose=clonePose(p.pose);if(p.fps){S.fps=p.fps;$('fps').value=p.fps;$('fpsVal').textContent=p.fps+' fps'}S.smooth=!!p.smooth;if(p.bg)S.bg=p.bg;S.bgs=p.bgs&&p.bgs.length?p.bgs.map(b=>({...b})):[{at:0,bg:S.bg,fit:'fill'}];S.vfx=(p.vfx||[]).map(e=>({...e}));S.props=(p.props||[]).map(e=>({...e}));S.texts=(p.texts||[]).map(e=>({...e}));S.shots=(p.shots||[]).map(e=>({...e}));S.sounds=(p.sounds||[]).map(e=>({...e}));S.duck=p.duck!==false;chLoadAll(p,fm);
+    if(p.pose)S.pose=clonePose(p.pose);if(p.fps){S.fps=p.fps;$('fps').value=p.fps;$('fpsVal').textContent=p.fps+' fps'}S.smooth=!!p.smooth;if(p.bg)S.bg=p.bg;S.bgs=p.bgs&&p.bgs.length?p.bgs.map(b=>({...b})):[{at:0,bg:S.bg,fit:'fill'}];S.vfx=(p.vfx||[]).map(e=>({...e}));S.props=(p.props||[]).map(e=>({...e}));S.texts=(p.texts||[]).map(e=>({...e}));S.shots=(p.shots||[]).map(e=>({...e}));S.faces=(p.faces||[]).map(e=>JSON.parse(JSON.stringify(e)));S.sounds=(p.sounds||[]).map(e=>({...e}));S.duck=p.duck!==false;chLoadAll(p,fm);
     K.hist=[];K.redo=[];goStep(Math.min(4,Math.max(2,p.step||2)));if(S.step===4&&S.keys.length)selectFrame(0);syncHist();renderChars();renderBgScenes();
   }finally{PS.restoring=false}PS.last=JSON.stringify(projState())}
 async function restoreSaved(){const be=await backend();
