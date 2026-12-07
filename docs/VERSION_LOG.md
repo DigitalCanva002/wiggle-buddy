@@ -335,3 +335,4 @@ Goal: make office-sitcom Shorts like the Scaler "Manager discovered AI" Short. V
 - Several picture characters in one scene: ➕ now asks "one picture" or "separate part pictures", so a Boss and an IT guy can stand together.
 - Picture characters are now saved: auto-save, 💾 Save and 📂 Open keep the picture, its cut and all frames (before, only part-picture characters were saved).
 - Text (new step 9): top banner, full-screen cards ("AN HOUR LATER…") and captions. Captions find a free spot so they never cover a character; several lines become captions one after another. Saved with the project and shown in the timeline.
+- Sound (new step 10): upload music, voices and effects; 16 free sound effects and 3 free music loops made inside the browser (no downloads, no cost). Sounds play with ▶️ Play and are mixed into the .mp4. Music gets quieter while someone talks. Pick who is talking and their mouth moves while the voice plays (real lip sync comes later).

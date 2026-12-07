@@ -361,6 +361,7 @@ body.mob main:not(.port) ~ #sideTab{bottom:calc(var(--railH) + 10px)}
     <button class="pill" data-step="7" disabled>7 · VFX ✨</button>
     <button class="pill" data-step="8" disabled>8 · Props 🎒</button>
     <button class="pill" data-step="9" disabled>9 · Text 🔤</button>
+    <button class="pill" data-step="10" disabled>10 · Sound 🔊</button>
     <button class="pill" id="drawPill" title="Free drawing pad">✏️ Draw</button>
   </nav>
 </header>
@@ -587,6 +588,26 @@ body.mob main:not(.port) ~ #sideTab{bottom:calc(var(--railH) + 10px)}
         <div class="sec">Your texts <span class="tiny">(tap one to change it)</span></div><div class="bgchips" id="txList"></div>
         <div id="txEdit" class="hidden row"><button class="mini wide" id="txFrom">▶ Start at this frame</button><button class="mini wide" id="txTo">⏹ End at this frame</button><button class="mini wide" id="txDel">🗑️ Remove</button><button class="mini wide" id="txDone">✅ Done</button></div>
         <div class="row"><button class="btn" id="fxPlay9"><span class="e">▶️</span>Play</button></div>
+      </div>
+    </section>
+    <section id="p10" class="hidden">
+      <div class="card">
+        <h2>🔊 Sound</h2>
+        <p class="tiny">Sounds start at the frame you are on. They play with ▶️ Play and go into your movie file.</p>
+        <div class="sec">Your own sound files</div>
+        <div class="row"><button class="btn" data-up="music"><span class="e">🎵</span>Music</button><button class="btn" data-up="voice"><span class="e">🗣️</span>Voice / dialogue</button><button class="btn" data-up="sfx"><span class="e">💥</span>Sound effect</button></div>
+        <input type="file" id="sndFile" accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac" multiple hidden>
+        <div class="sec">Free sound effects <span class="tiny">(tap to add here)</span></div><div class="row" id="sfxGrid" style="gap:6px"></div>
+        <div class="sec">Free music</div><div class="row" id="musGrid" style="gap:6px"></div>
+        <label class="tiny" style="display:flex;gap:6px;align-items:center;margin:6px 0"><input type="checkbox" id="sndDuck" checked> Music gets quieter while someone talks</label>
+        <div class="sec">Your sounds <span class="tiny">(tap one to change it)</span></div><div class="bgchips" id="sndList"></div>
+        <div id="sndEdit" class="hidden" style="border:3px dashed var(--grape);border-radius:14px;padding:8px 10px;margin:6px 0">
+          <div style="font-weight:800" id="sndEditT"></div>
+          <div class="tiny">Loudness</div><div class="speed"><span>🔈</span><input type="range" id="sndVol" min="0" max="150" value="100" aria-label="Loudness"><span>🔊</span></div>
+          <div class="row"><button class="mini wide" id="sndFrom">▶ Start at this frame</button><button class="mini wide" id="sndLoop">🔁 Repeat till the end</button><button class="mini wide" id="sndTest">👂 Listen</button><button class="mini wide" id="sndDel">🗑️ Remove</button></div>
+          <div class="row" id="sndTalkRow"></div>
+        </div>
+        <div class="row"><button class="btn" id="fxPlay10"><span class="e">▶️</span>Play</button></div>
       </div>
     </section>
     <section id="p4" class="hidden">
@@ -1412,7 +1433,7 @@ function drawScene0(P,fr,t,alpha){const f=fk(P),M=boneMats(f);S.renderFr=fr||nul
   ctx.restore();S.renderFr=null;S.dp=null;return f}
 function render(now){if(!S.frozen)draw(now);requestAnimationFrame(render)}
 function draw(now){
-  const t=now/1000;if(CH)chTick(t);
+  const t=now/1000;if(CH)chTick(t);if(S.play==='frames'&&!S.movieRec)sndTick(t);
   ctx.setTransform(dpr,0,0,dpr,0,0);
   let cam=0;if(FMT.follow&&S.step>=4&&S.rig){const P0=currentPose(t),hx=fk(P0).jp.hip[0];cam=Math.max(BGX.ox,Math.min(BGX.ox+1000*BGX.s-LW,hx-LW/2))}
   S.cam=cam;if(viewOn()&&(V.z<1||V.y<0||V.x<0)){ctx.fillStyle='#E9E1F7';ctx.fillRect(0,0,LW,LH)}vT();if(CH)camApply(t);S.camT=ctx.getTransform();
@@ -1492,7 +1513,7 @@ $('bakeBtn').onclick=()=>{if(S.play==='mocap'&&S.moc){const m=S.moc,dur=m.frames
   for(let i=0;i<n;i++){const fr=mkFrame();fr.pose=presetPose(name,i/S.fps*S.speed);out.push(fr)}bakeFrames(out)};
 $('sayBakeBtn').onclick=()=>{const txt=$('sayTxt').value.trim()||'Hello friends!';const seq=textVis(txt),out=seq.map(v=>{const fr=mkFrame();fr.vis=v;fr.chatter=false;return fr});
   S.fps=12;$('fps').value=12;$('fpsVal').textContent='12 fps';bakeFrames(out)};
-function stopPlay(){const was=S.play;S.play=null;S.preset=null;S.moc=null;markPlaying(-1);if(was==='frames'&&S.keys[S.fi])selectFrame(S.fi);syncUI()}
+function stopPlay(){const was=S.play;S.play=null;sndStop();S.preset=null;S.moc=null;markPlaying(-1);if(was==='frames'&&S.keys[S.fi])selectFrame(S.fi);syncUI()}
 function stopRec(){}
 function syncUI(){try{syncYaw()}catch(e){}
   try{if(S.step>=5)renderFX();if(S.step===7)renderVFX()}catch(e){}$('playBtn').innerHTML=S.play==='frames'?'<span class="e">⏹️</span>Stop':'<span class="e">▶️</span>Play';
@@ -1520,16 +1541,16 @@ function goStep(n){
   if(n>=4)kit?buildKitRig():buildRig();
   if(n<4||n!==S.step){stopPlay();stopRec()}
   S.step=n;
-  const show={p1:n===1,p2:n===2&&!kit,p2k:n===2&&kit,p3:n===3&&!kit,p3k:n===3&&kit,p4:n===4,p5:n===5,p6:n===6,p7:n===7,p8:n===8,p9:n===9};if(kit&&n===3&&(!K.jman||K.partsDirty&&!K.jedit)){fitSkeleton();K.partsDirty=false}if(kit&&n===3)renderRig();S.testing=false;
+  const show={p1:n===1,p2:n===2&&!kit,p2k:n===2&&kit,p3:n===3&&!kit,p3k:n===3&&kit,p4:n===4,p5:n===5,p6:n===6,p7:n===7,p8:n===8,p9:n===9,p10:n===10};if(kit&&n===3&&(!K.jman||K.partsDirty&&!K.jedit)){fitSkeleton();K.partsDirty=false}if(kit&&n===3)renderRig();S.testing=false;
   for(const id in show)$(id).classList.toggle('hidden',!show[id]);
   const tree=kit&&n>=2;$('tree').classList.toggle('hidden',!tree);$('main').classList.toggle('kit',tree);
   $('kitPlay').classList.toggle('hidden',!kit);$('coverRow').classList.toggle('hidden',kit);
-  const lab={2:kit?'2 · Parts 🧩':'2 · Dots 🦴',3:kit?'3 · Skeleton 🦴':'3 · Cut ✂️',4:'4 · Animate 🎬',5:'5 · Lights 💡',6:'6 · Camera 🎥',7:'7 · VFX ✨',8:'8 · Props 🎒',9:'9 · Text 🔤'};
+  const lab={2:kit?'2 · Parts 🧩':'2 · Dots 🦴',3:kit?'3 · Skeleton 🦴':'3 · Cut ✂️',4:'4 · Animate 🎬',5:'5 · Lights 💡',6:'6 · Camera 🎥',7:'7 · VFX ✨',8:'8 · Props 🎒',9:'9 · Text 🔤',10:'10 · Sound 🔊'};
   document.querySelectorAll('.pill').forEach(p=>{const k=+p.dataset.step;if(lab[k])p.innerHTML=pillHTML(lab[k]);p.classList.toggle('on',k===n);p.disabled=k>1&&!S.src&&!kit||k>4&&!kit&&!(S.rig||S.keys.length);p.classList.toggle('hidden',false)});
   if(n===4)renderKeys();
   if(kit){renderTree();updateSel();renderAnat();if(n===4){renderKitPlay();renderPickers();renderScenes();renderTV();renderHV();renderM3()}}$('sceneCard').classList.toggle('hidden',n!==4);if(n===4)renderScenes();
   {const kit2=S.mode==='kit';document.body.classList.toggle('hasdock',n>=4);if(window.stepDock)stepDock(n);if(kit2&&n!==S._lastStep){if(n>=4)setLib(false);else if(n===2||n===3)setLib(true)}S._lastStep=n;if(n>=4)renderKeys();syncRail();}
-  if(CH){renderChars();if(n===4)renderBgScenes();if(n>=5)renderFX();if(n===7)renderVFX();if(n===8)renderProps();if(n===9)renderText()}syncUI();
+  if(CH){renderChars();if(n===4)renderBgScenes();if(n>=5)renderFX();if(n===7)renderVFX();if(n===8)renderProps();if(n===9)renderText();if(n===10)renderSound()}syncUI();
 }
 function buildKitRig(){
   const J=K.joints;S.joints=J;
@@ -2357,7 +2378,11 @@ function loadMux(){return window.Mp4Muxer?Promise.resolve():new Promise((res,rej
 async function makeMP4(){const W=cv.width,H=cv.height,FPS=30;if(!window.VideoEncoder||!window.VideoFrame)return false;
   let cfg=null;for(const codec of ['avc1.640028','avc1.4d0028','avc1.42003e']){const c={codec,width:W,height:H,bitrate:W*H>2e6?10e6:8e6,framerate:FPS,avc:{format:'avc'}};try{const sp=await VideoEncoder.isConfigSupported(c);if(sp&&sp.supported){cfg=c;break}}catch(e){}}
   if(!cfg)return false;try{await loadMux()}catch(e){return false}
-  const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:W,height:H,frameRate:FPS},fastStart:'in-memory'});
+  const NK0=chN(),total0=Math.max(1,(NK0-1)/S.fps+1/S.fps);let mix=null,acfg=null;
+  try{mix=await sndMix(total0)}catch(e){console.warn('mix',e)}
+  if(mix&&window.AudioEncoder){for(const [codec,mc] of [['mp4a.40.2','aac'],['opus','opus']]){const c={codec,sampleRate:48000,numberOfChannels:2,bitrate:160000};try{const sp=await AudioEncoder.isConfigSupported(c);if(sp&&sp.supported){acfg={c,mc};break}}catch(e){}}}
+  if(mix&&!acfg)toast('This browser cannot put sound in the movie file, so it will be silent');
+  const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:W,height:H,frameRate:FPS},...(acfg?{audio:{codec:acfg.mc,numberOfChannels:2,sampleRate:48000}}:{}),fastStart:'in-memory'});
   let err=null;const enc=new VideoEncoder({output:(ch,meta)=>muxer.addVideoChunk(ch,meta),error:e=>err=e});enc.configure(cfg);
   const NK=chN(),total=Math.max(1,(NK-1)/S.fps+1/S.fps),N=Math.max(2,Math.round(total*FPS)),wasStep=S.step;stopPlay();S.movieRec=true;
   const bar=$('hint'),old=bar.textContent;let lastT=0;
@@ -2365,7 +2390,11 @@ async function makeMP4(){const W=cv.width,H=cv.height,FPS=30;if(!window.VideoEnc
       const vf=new VideoFrame(cv,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});enc.encode(vf,{keyFrame:i%(FPS*2)===0});vf.close();
       if(enc.encodeQueueSize>8)await new Promise(r=>setTimeout(r,8));
       if(performance.now()-lastT>250){lastT=performance.now();bar.textContent=`🎬 Making your movie… ${Math.round(i/N*100)}%`;await new Promise(r=>setTimeout(r,0))}}
-    await enc.flush();muxer.finalize();enc.close()}
+    await enc.flush();
+    if(acfg){let aerr=null;const ae=new AudioEncoder({output:(ch,meta)=>muxer.addAudioChunk(ch,meta),error:e=>aerr=e});ae.configure(acfg.c);const Lc=mix.getChannelData(0),Rc=mix.getChannelData(1),len=mix.length;
+      for(let i=0;i<len;i+=1024){if(aerr)throw aerr;const n=Math.min(1024,len-i),d=new Float32Array(n*2);d.set(Lc.subarray(i,i+n),0);d.set(Rc.subarray(i,i+n),n);const ad=new AudioData({format:'f32-planar',sampleRate:48000,numberOfFrames:n,numberOfChannels:2,timestamp:Math.round(i/48000*1e6),data:d});ae.encode(ad);ad.close();if(ae.encodeQueueSize>32)await new Promise(r=>setTimeout(r,4))}
+      await ae.flush();ae.close()}
+    muxer.finalize();enc.close()}
   finally{S.frozen=false;S.movieRec=false;S.play=null;bar.textContent=old;syncUI()}
   await saveFile('my-wiggle-movie.mp4',new Uint8Array(muxer.target.buffer));return true}
 async function makeMovie(){
@@ -2555,7 +2584,7 @@ function sampleBuddy(){
 
 applyDims(FMT);goStep(1);
 requestAnimationFrame(render);
-window.WB={dbg:{grpOf:k=>grpOf(k),handleAt:m=>handleAt(m),gHandleAt:m=>gHandleAt(m),slotHit:m=>slotHit(m)},setFormat,get LW(){return LW},S,K,fk,wear,zoneAt,runAction,frameAt,unfreeze:()=>{S.frozen=false;stopPlay()},get MOTIONS(){return MOTIONS},buildKitZip,ingest,goStep,headCut:()=>headCut(),aiJoints,aiSkeleton,finishCut:d=>finishCut(d),chAdd:k=>chAdd(k),chSwitch:i=>chSwitch(i),CH:()=>CH,loadQD:()=>loadQD(),cutOpen:f=>cutOpen(f),cutUndo:()=>cutUndo(),cutRedo:()=>cutRedo(),PK,useImage:im=>useImage(im)};
+window.WB={SNDdbg:()=>SND.nodes.length,dbg:{grpOf:k=>grpOf(k),handleAt:m=>handleAt(m),gHandleAt:m=>gHandleAt(m),slotHit:m=>slotHit(m)},setFormat,get LW(){return LW},S,K,fk,wear,zoneAt,runAction,frameAt,unfreeze:()=>{S.frozen=false;stopPlay()},get MOTIONS(){return MOTIONS},buildKitZip,ingest,goStep,headCut:()=>headCut(),aiJoints,aiSkeleton,finishCut:d=>finishCut(d),chAdd:k=>chAdd(k),chSwitch:i=>chSwitch(i),CH:()=>CH,loadQD:()=>loadQD(),cutOpen:f=>cutOpen(f),cutUndo:()=>cutUndo(),cutRedo:()=>cutRedo(),PK,useImage:im=>useImage(im)};
 
 /* ---- 360° turn: the whole body turns around its middle, the head turns like a ball ---- */
 const TDEPTH={nose:1.25,mouth:1.08,eyeL:1.07,eyeR:1.07,browL:1.08,browR:1.08,glasses:1.12,hair:1.0,head:1};
@@ -3242,6 +3271,95 @@ $('txTo').onclick=()=>{const e=txSel();if(!e)return;e.len=Math.max(1,S.fi-e.at+1
 $('txDel').onclick=()=>{S.texts=S.texts.filter(o=>o.id!==TX.sel);TX.sel=null;$('txText').value='';txChanged()};
 $('txDone').onclick=()=>{TX.sel=null;$('txText').value='';renderText()};
 $('fxPlay9').onclick=()=>{$('playBtn').click()};
+/* ---------- V10: sound (music, voices, effects) ---------- */
+var SNDF={},sndN=9.5e8;
+const SNDK={music:{e:'🎵',n:'Music'},voice:{e:'🗣️',n:'Voice'},sfx:{e:'💥',n:'Sound effect'}};
+var SND={ac:null,nodes:[],loopK:-1,sel:null,bufs:{},up:'sfx'};S.sounds=S.sounds||[];
+function sndAC(){if(!SND.ac){const A=window.AudioContext||window.webkitAudioContext;SND.ac=new A()}if(SND.ac.state==='suspended')SND.ac.resume();return SND.ac}
+const sndSel=()=>(S.sounds||[]).find(e=>e.id===SND.sel);
+const sndFrames=e=>{const N=Math.max(1,chN());return e.loop?Math.max(1,N-e.at):Math.max(1,Math.min(N-e.at,Math.ceil((e.dur||1)*S.fps)))};
+// free sounds made right here in the browser: nothing to download, nothing to pay
+const SR=44100;
+function synth(sec,fn){const oc=new OfflineAudioContext(2,Math.ceil(sec*SR),SR);fn(oc,oc.destination);return oc.startRendering()}
+function noiseBuf(oc,sec){const b=oc.createBuffer(1,Math.ceil(sec*SR),SR),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b}
+function tone(oc,out,type,t,dur,f0,f1,vol,atk=.005){const o=oc.createOscillator(),g=oc.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);if(f1&&f1!==f0)o.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+atk);g.gain.exponentialRampToValueAtTime(.0008,t+dur);o.connect(g).connect(out);o.start(t);o.stop(t+dur+.02);return o}
+function noise(oc,out,t,dur,vol,ftype,f0,f1,q=1.2){const n=oc.createBufferSource();n.buffer=noiseBuf(oc,dur+.05);const f=oc.createBiquadFilter();f.type=ftype;f.Q.value=q;f.frequency.setValueAtTime(f0,t);if(f1)f.frequency.exponentialRampToValueAtTime(f1,t+dur);const g=oc.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+Math.min(.08,dur*.3));g.gain.exponentialRampToValueAtTime(.0008,t+dur);n.connect(f).connect(g).connect(out);n.start(t);n.stop(t+dur+.05);return f}
+const SFX={
+  pop:{e:'🫧',n:'Pop',s:.25,f:(o,d)=>tone(o,d,'sine',0,.12,700,180,.9)},
+  whoosh:{e:'💨',n:'Whoosh',s:.7,f:(o,d)=>{const f=noise(o,d,0,.6,.9,'bandpass',300,0,1.5);f.frequency.exponentialRampToValueAtTime(3200,.3);f.frequency.exponentialRampToValueAtTime(500,.6)}},
+  boing:{e:'🪀',n:'Boing',s:.8,f:(o,d)=>{const x=tone(o,d,'sine',0,.7,160,420,.8),l=o.createOscillator(),lg=o.createGain();l.frequency.value=16;lg.gain.setValueAtTime(60,0);lg.gain.exponentialRampToValueAtTime(1,.7);l.connect(lg).connect(x.frequency);l.start(0);l.stop(.72)}},
+  ding:{e:'🔔',n:'Ding',s:1.5,f:(o,d)=>{tone(o,d,'sine',0,1.4,1318,0,.5);tone(o,d,'sine',0,1,2637,0,.18)}},
+  ping:{e:'📲',n:'Phone ping',s:.6,f:(o,d)=>{tone(o,d,'sine',0,.18,880,0,.5);tone(o,d,'sine',.12,.35,1760,0,.45)}},
+  buzz:{e:'📳',n:'Phone buzz',s:1.1,f:(o,d)=>{for(const t of[0,.55]){const f=o.createBiquadFilter();f.type='lowpass';f.frequency.value=900;f.connect(d);tone(o,f,'square',t,.4,175,0,.35,.01)}}},
+  slideUp:{e:'⤴️',n:'Slide up',s:.8,f:(o,d)=>tone(o,d,'sine',0,.7,380,1700,.6,.03)},
+  slideDown:{e:'⤵️',n:'Slide down',s:.8,f:(o,d)=>tone(o,d,'sine',0,.7,1700,300,.6,.03)},
+  dun:{e:'😱',n:'Dun dun duuun',s:2.4,f:(o,d)=>{const f=o.createBiquadFilter();f.type='lowpass';f.frequency.value=700;f.connect(d);[[0,.35,147],[.45,.35,139],[.9,1.4,117]].forEach(([t,l,h])=>{tone(o,f,'sawtooth',t,l,h,0,.5,.01);tone(o,f,'sawtooth',t,l,h/2,0,.35,.01)})}},
+  fail:{e:'🎺',n:'Sad trombone',s:2.6,f:(o,d)=>{const f=o.createBiquadFilter();f.type='lowpass';f.frequency.value=1200;f.connect(d);[[0,311],[.45,294],[.9,277]].forEach(([t,h])=>tone(o,f,'sawtooth',t,.42,h,0,.35,.03));const x=tone(o,f,'sawtooth',1.35,1.1,262,0,.35,.03),l=o.createOscillator(),lg=o.createGain();l.frequency.value=6;lg.gain.value=7;l.connect(lg).connect(x.frequency);l.start(1.35);l.stop(2.5)}},
+  scratch:{e:'💿',n:'Record scratch',s:.6,f:(o,d)=>{const f=noise(o,d,0,.45,1,'bandpass',1800,0,4);[0,.08,.16,.24,.32].forEach((t,i)=>f.frequency.setValueAtTime(i%2?700:2600,t))}},
+  typing:{e:'⌨️',n:'Typing',s:1.5,f:(o,d)=>{for(let t=0;t<1.3;t+=.06+Math.random()*.09)noise(o,d,t,.03,.5,'highpass',2500,0,.7)}},
+  error:{e:'❌',n:'Error buzz',s:.7,f:(o,d)=>{tone(o,d,'square',0,.55,110,0,.3,.01);tone(o,d,'square',0,.55,116,0,.2,.01)}},
+  sparkle:{e:'✨',n:'Sparkle',s:1.2,f:(o,d)=>[2093,2637,3136,4186].forEach((h,i)=>tone(o,d,'sine',i*.08,.5,h,0,.22))},
+  thud:{e:'🥊',n:'Thud',s:.5,f:(o,d)=>{tone(o,d,'sine',0,.35,120,45,1);noise(o,d,0,.12,.5,'lowpass',600)}},
+  tick:{e:'⏱️',n:'Clock ticking',s:2.1,f:(o,d)=>{for(let t=0;t<2;t+=.5)noise(o,d,t,.04,.8,'bandpass',3200+(t*2%2?-800:0),0,6)}},
+};
+const MUS={
+  office:{e:'🏢',n:'Happy office loop',s:8,f:(o,d)=>{const m=o.createGain();m.gain.value=.55;m.connect(d);const ch=[[262,330,392],[196,247,294],[220,262,330],[175,220,262]];
+    for(let b=0;b<4;b++){const c=ch[b];for(let k=0;k<8;k++){const t=b*2+k*.25;tone(o,m,'triangle',t,.22,c[k%3]*2,0,.12);if(k%2===0)tone(o,m,'sine',t,.24,c[0]/2,0,.32);noise(o,m,t+.125,.04,.08,'highpass',7000)}}}},
+  tension:{e:'🕵️',n:'Tension',s:8,f:(o,d)=>{const m=o.createGain();m.gain.value=.6;m.connect(d);const f=o.createBiquadFilter();f.type='lowpass';f.frequency.value=380;f.connect(m);
+    const dr=o.createOscillator(),dg=o.createGain();dr.type='sawtooth';dr.frequency.value=55;dg.gain.value=.25;dr.connect(dg).connect(f);dr.start(0);dr.stop(8);
+    for(let t=0;t<8;t+=.5){tone(o,m,'sine',t,.2,t%2<1?110:104,0,.35);noise(o,m,t+.25,.03,.12,'bandpass',3000,0,5)}}},
+  funny:{e:'🤪',n:'Silly walk',s:8,f:(o,d)=>{const m=o.createGain();m.gain.value=.5;m.connect(d);const mel=[392,330,392,440,392,330,294,330,262,294,330,392,330,294,262,196];
+    mel.forEach((h,i)=>{const t=i*.5;tone(o,m,'square',t,.18,h,0,.07,.01);tone(o,m,'triangle',t+.25,.18,h*1.5,0,.05,.01);tone(o,m,'sine',t,.3,(i%4<2?131:98),0,.35)})}},
+};
+async function sfxBuf(key){if(SND.bufs[key])return SND.bufs[key];const D=SFX[key]||MUS[key];if(!D)return null;const b=await synth(D.s,D.f);SND.bufs[key]=b;return b}
+async function sndBuf(e){if(e.fx)return sfxBuf(e.fx);const f=SNDF[e.fid];if(!f)return null;if(f.buf)return f.buf;if(!f.bufP)f.bufP=(async()=>{const ab=await (await fileBlob(f)).arrayBuffer();const oc=new OfflineAudioContext(2,SR,SR);return f.buf=await oc.decodeAudioData(ab)})();return f.bufP}
+// put every sound on the clock of an audio context: video second 'from' happens at context time 'when'
+async function sndSchedule(ac,dest,when,from,until,keep){const L=S.sounds||[],fps=S.fps||12,duck=S.duck!==false;const voices=L.filter(e=>e.kind==='voice'&&!e.mute);
+  for(const e of L){if(e.mute)continue;const b=await sndBuf(e);if(!b)continue;const st=e.at/fps,len=e.loop?until-st:Math.min(b.duration,until-st);if(len<=0||st+len<=from)continue;
+    const src=ac.createBufferSource();src.buffer=b;src.loop=!!e.loop;const g=ac.createGain(),v=(e.vol??1)*(e.kind==='music'?.6:1);g.gain.value=v;src.connect(g).connect(dest);
+    if(e.kind==='music'&&duck)for(const vo of voices){const vb=await sndBuf(vo);if(!vb)continue;const a=vo.at/fps-from+when,z=a+vb.duration;if(z<when)continue;g.gain.setTargetAtTime(v*.35,Math.max(when,a-.15),.08);g.gain.setTargetAtTime(v,Math.max(when,z),.2)}
+    const off=Math.max(0,from-st),at=when+Math.max(0,st-from),dur=len-off;if(dur<=0)continue;src.start(at,e.loop?off%b.duration:off,e.loop?undefined:dur);if(e.loop)src.stop(at+dur);
+    if(dur>.3){g.gain.setTargetAtTime(0,at+dur-.12,.04)}keep&&keep.push(src)}}
+// during ▶️ Play: line the sounds up again every time the video starts over
+function sndTick(t){if(!(S.sounds&&S.sounds.length))return;const N=Math.max(1,chN()),loop=N/(S.fps||12),el=Math.max(0,t-S.t0),k=Math.floor(el/loop);if(k===SND.loopK)return;SND.loopK=k;
+  sndStopNodes();const ac=sndAC(),off=el-k*loop;sndSchedule(ac,ac.destination,ac.currentTime+.03,off,loop,SND.nodes)}
+function sndStopNodes(){for(const n of SND.nodes)try{n.stop()}catch(e){}SND.nodes=[]}
+function sndStop(){if(!SND)return;SND.loopK=-1;sndStopNodes()}
+async function sndMix(total){if(!(S.sounds||[]).some(e=>!e.mute))return null;const oc=new OfflineAudioContext(2,Math.max(1,Math.ceil(total*48000)),48000);await sndSchedule(oc,oc.destination,0,0,total);return oc.startRendering()}
+function renderSound(){if(S.step!==10)return;const sel=sndSel();
+  $('sfxGrid').innerHTML=Object.entries(SFX).map(([k,d])=>`<button class="mini" data-fx="${k}">${d.e} ${esc(d.n)}</button>`).join('');
+  $('musGrid').innerHTML=Object.entries(MUS).map(([k,d])=>`<button class="mini" data-mu="${k}">${d.e} ${esc(d.n)}</button>`).join('');
+  $('sndDuck').checked=S.duck!==false;
+  $('sndList').innerHTML=(S.sounds||[]).slice().sort((a,b)=>a.at-b.at).map(e=>`<div class="bgchip${e.id===SND.sel?' on':''}" data-id="${e.id}">${SNDK[e.kind].e} ${esc(e.name.slice(0,20))} · ${(e.at/S.fps).toFixed(1)}s<button class="x" data-x="${e.id}" aria-label="Remove">✕</button></div>`).join('')||'<span class="tiny">No sounds yet</span>';
+  $('sndEdit').classList.toggle('hidden',!sel);if(!sel)return;
+  $('sndEditT').textContent=`${SNDK[sel.kind].e} ${sel.name} · ${(sel.dur||0).toFixed(1)} s`;$('sndVol').value=Math.round((sel.vol??1)*100);$('sndLoop').classList.toggle('on',!!sel.loop);
+  $('sndTalkRow').innerHTML=sel.kind==='voice'?'<span class="tiny">Who is talking? Their mouth moves while this plays:</span>'+CH.list.map((c,i)=>`<button class="mini${sel.who===i?' on':''}" data-who="${i}">${esc(c.emo)} ${esc(c.name)}</button>`).join(''):''}
+function sndChanged(){renderSound();renderKeys();autoSave(true)}
+async function sndAdd(o){if(!S.keys.length){toast('Make some frames first in 4 · Animate');return}const e={id:Date.now()%1e9+Math.floor(Math.random()*1e3),at:o.at??Math.max(0,S.fi),vol:1,...o};
+  try{const b=await sndBuf(e);e.dur=b?b.duration:1}catch(err){toast('Hmm, I could not read that sound file');return}
+  (S.sounds=S.sounds||[]).push(e);SND.sel=e.id;sndChanged();return e}
+function sndPreview(e){sndBuf(e).then(b=>{if(!b)return;const ac=sndAC(),s=ac.createBufferSource();s.buffer=b;const g=ac.createGain();g.gain.value=Math.min(1,e.vol??1);s.connect(g).connect(ac.destination);s.start();s.stop(ac.currentTime+Math.min(b.duration,6))})}
+$('sfxGrid').onclick=async e=>{const b=e.target.closest('[data-fx]');if(!b)return;const k=b.dataset.fx,x=await sndAdd({kind:'sfx',fx:k,name:SFX[k].n});if(x){sndPreview(x);toast(`${SFX[k].e} ${SFX[k].n} at ${(x.at/S.fps).toFixed(1)} s`)}};
+$('musGrid').onclick=async e=>{const b=e.target.closest('[data-mu]');if(!b)return;const k=b.dataset.mu,x=await sndAdd({kind:'music',fx:k,name:MUS[k].n,loop:true,at:0});if(x)toast(`${MUS[k].e} Music added for the whole video`)};
+document.querySelectorAll('#p10 [data-up]').forEach(b=>b.onclick=()=>{SND.up=b.dataset.up;$('sndFile').click()});
+$('sndFile').onchange=async ev=>{const fs=[...ev.target.files];ev.target.value='';let at=Math.max(0,S.fi);
+  for(const f of fs){const id=++sndN;SNDF[id]={id,name:f.name,blob:f};const x=await sndAdd({kind:SND.up,fid:id,name:f.name.replace(/\.[a-z0-9]+$/i,''),at,loop:false});if(!x){delete SNDF[id];continue}
+    if(SND.up==='voice')at=Math.min(chN()-1,at+Math.ceil(x.dur*S.fps));toast(`${SNDK[SND.up].e} ${x.name} added (${x.dur.toFixed(1)} s)`)}};
+$('sndDuck').onchange=()=>{S.duck=$('sndDuck').checked;autoSave(true)};
+$('sndList').onclick=e=>{const x=e.target.closest('[data-x]');if(x){S.sounds=S.sounds.filter(o=>o.id!==+x.dataset.x);if(SND.sel===+x.dataset.x)SND.sel=null;sndChanged();return}
+  const c=e.target.closest('[data-id]');if(!c)return;SND.sel=+c.dataset.id;const sel=sndSel();if(sel&&S.keys.length)selectFrame(Math.min(S.keys.length-1,sel.at));renderSound()};
+$('sndVol').oninput=()=>{const e=sndSel();if(e){e.vol=$('sndVol').value/100;autoSave()}};
+$('sndFrom').onclick=()=>{const e=sndSel();if(e){e.at=Math.max(0,S.fi);sndChanged()}};
+$('sndLoop').onclick=()=>{const e=sndSel();if(e){e.loop=!e.loop;sndChanged()}};
+$('sndTest').onclick=()=>{const e=sndSel();if(e)sndPreview(e)};
+$('sndDel').onclick=()=>{S.sounds=S.sounds.filter(o=>o.id!==SND.sel);SND.sel=null;sndChanged()};
+// voice: make that character's mouth move (chatter) on the frames the voice covers
+$('sndTalkRow').onclick=e=>{const b=e.target.closest('[data-who]');const v=sndSel();if(!b||!v)return;const ci=+b.dataset.who,a=chA();chSave(a);
+  const mark=(c,on)=>{const ks=c===a?S.keys:c.s.keys||[];for(let g=v.at;g<v.at+sndFrames(v)&&g<ks.length;g++)ks[g].chatter=on};
+  if(v.who!=null&&CH.list[v.who])mark(CH.list[v.who],false);v.who=v.who===ci?null:ci;if(v.who!=null)mark(CH.list[ci],true);
+  if(S.keys[S.fi])S.chatter=!!S.keys[S.fi].chatter;sndChanged();toast(v.who!=null?`👄 ${CH.list[ci].name} talks while this plays`:'Mouth moves off')};
+$('fxPlay10').onclick=()=>{$('playBtn').click()};
+
 
 // drag stage props on the stage in step 8
 let pDrag=null;cv.addEventListener('pointerdown',e=>{if(S.step!==8||S.play)return;const [mx,my]=toL(e);const P=(S.props||[]).slice().reverse();
@@ -3483,7 +3601,7 @@ function withChar(c,fn){const a=chA();if(c===a)return fn();const st=S.step;chSav
 function chFresh(c,uidBase){c.K={files:[],st:{},joints:null,pick:null,sel:null,pivots:false,target:null,say:null,uid:uidBase,open:{},jman:false};
   c.KSLOTS=KBASE_SLOTS.map(x=>({...x}));c.KS={};c.KSLOTS.forEach(x=>c.KS[x.k]=x);
   c.s={pose:newPose(),keys:[],fi:-1,face:'none',chatter:false,joints:null,rig:null,hair:{a:0,v:0,ph:null},keyIdx:0,thumbQ:[],thumbFor:null,sideR:'R',sideL:'L',groundY:null,src:null,mode:'kit'}}
-function FM(id){return BGF[id]||PF[id]||PICF[id]||K.fmap&&K.fmap[id]||(CH.list.find(c=>c.K&&c.K.fmap&&c.K.fmap[id])||{K:{fmap:{}}}).K.fmap[id]||K.files.find(f=>f.id===id)}
+function FM(id){return BGF[id]||PF[id]||PICF[id]||SNDF[id]||K.fmap&&K.fmap[id]||(CH.list.find(c=>c.K&&c.K.fmap&&c.K.fmap[id])||{K:{fmap:{}}}).K.fmap[id]||K.files.find(f=>f.id===id)}
 function chN(){return Math.max(0,...CH.list.map(c=>(c===chA()?S.keys:c.s.keys||[]).length))}
 function chTick(t){CH.N=chN();CH.fiA=S.fi;CH.gt=S.play==='frames'&&CH.N?(Math.max(0,(t-S.t0)*S.fps))%CH.N:Math.max(0,S.fi);CH.gi=S.play==='frames'&&CH.N?Math.floor(Math.max(0,(t-S.t0)*S.fps))%CH.N:Math.max(0,S.fi)}
 function chPlace(c){const p=c.place||{x:0,s:1};ctx.translate(LW/2+p.x,GROUND);ctx.scale(p.s,p.s);ctx.translate(-LW/2,-GROUND)}
@@ -3540,6 +3658,7 @@ function renderRows(el){const N=Math.max(1,chN());
   let h=`<div class="trow scn"><span class="tlab" title="Time">⏱️</span>${rul.join('')}</div><div class="trow scn"><span class="tlab" title="Scenes">🎬</span>${cells.join('')}</div>`;
   if(S.vfx&&S.vfx.length){const vc=[];for(let g=0;g<N;g++){const es=S.vfx.filter(e=>g>=e.at&&g<e.at+e.len),st=es.find(e=>e.at===g);vc.push(`<div class="scell${st?'':' cont'}" data-g="${g}" style="background:${es.length?'#F15BB5':'transparent'}">${st?VFXDEF[st.type].e+' '+esc(VFXDEF[st.type].n):''}</div>`)}h+=`<div class="trow scn"><span class="tlab" title="Effects">✨</span>${vc.join('')}</div>`}
   if(S.texts&&S.texts.length){const tc=[];for(let g=0;g<N;g++){const es=S.texts.filter(e=>g>=e.at&&g<e.at+txLen(e)),st=es.find(e=>e.at===g);tc.push(`<div class="scell${st?'':' cont'}" data-g="${g}" style="background:${es.length?'#FFD60A':'transparent'}" title="${st?esc(st.text):''}">${st?TXK[st.kind].e+' '+esc(st.text.slice(0,14)):''}</div>`)}h+=`<div class="trow scn"><span class="tlab" title="Text">🔤</span>${tc.join('')}</div>`}
+  if(S.sounds&&S.sounds.length){const sc=[];for(let g=0;g<N;g++){const es=S.sounds.filter(e=>g>=e.at&&g<e.at+sndFrames(e)),st=es.find(e=>e.at===g);sc.push(`<div class="scell${st?'':' cont'}" data-g="${g}" style="background:${es.length?(es.some(e=>e.kind==='voice')?'#00C49A':es.some(e=>e.kind==='music')?'#00BBF9':'#FF8C42'):'transparent'}">${st?SNDK[st.kind].e+' '+esc(st.name.slice(0,12)):''}</div>`)}h+=`<div class="trow scn"><span class="tlab" title="Sound">🔊</span>${sc.join('')}</div>`}
   CH.list.forEach((c,ci)=>{const ks=ci===CH.cur?S.keys:c.s.keys||[],on=ci===CH.cur;
     h+=`<div class="trow${on?' on':''}"><button class="tlab" data-c="${ci}" title="${esc(c.name)}">${esc(c.emo)}</button>${ks.length?ks.map((k,i)=>`<div class="frame${on&&i===S.fi?' cur':''}" data-c="${ci}" data-i="${i}">${k.img?`<img alt="" src="${k.img}">`:''}<span class="n">${i+1}</span></div>`).join(''):`<span class="empty">${esc(c.name)}: no frames yet</span>`}</div>`});
   el.innerHTML=h;const cur=el.querySelector('.trow.on .frame.cur');if(cur)el.scrollLeft=cur.offsetLeft-el.clientWidth/2+40}
@@ -3812,7 +3931,7 @@ function pdb(){if(PDB.db)return Promise.resolve(PDB.db);return new Promise((res,
 function ptx(store,mode,fn){return pdb().then(d=>new Promise((res,rej)=>{const t=d.transaction(store,mode),os=t.objectStore(store);let out;const r=fn(os);if(r)r.onsuccess=()=>out=r.result;t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)}))}
 const pGet=(st,k)=>ptx(st,'readonly',os=>os.get(k)),pPut=(st,k,v)=>ptx(st,'readwrite',os=>os.put(v,k)),pKeys=st=>ptx(st,'readonly',os=>os.getAllKeys());
 // V10: a picture character's picture and its cut map are saved as two picture files
-const PICF={};let picN=9e8;
+var PICF={},picN=9e8;
 function picHash(a){let h=a.length|0;for(let i=0;i<a.length;i+=5)h=(Math.imul(h,31)+a[i])|0;return h}
 function picFile(name,mk){const id=++picN,f={id,name,blobP:null};f.blobP=new Promise(res=>{const c=mk();c.toBlob(b=>res(b),'image/png')}).then(b=>(f.blob=b));PICF[id]=f;return id}
 function picRefs(){if(S.mode==='kit'||!S.src||!S.joints)return null;const src=S.src,part=S.part;
@@ -3831,8 +3950,8 @@ function projIds(){const ids=new Set(K.files.map(f=>f.id));KSLOTS.forEach(s=>K.s
 function projState(){const a=chA();chSave(a);
   const one=c=>withChar(c,()=>{const pic=picRefs();return{name:c.name,emo:c.emo,place:c.place,z:c.z||0,step:c===a?S.step:c.step,uid:K.uid,kit:snapK(),pic,ids:[...projIds(),...(pic?[pic.src,pic.part].filter(Boolean):[])],keys:S.keys.map(({img,...r})=>r),pose:S.pose}});
   const chars=CH.list.map(one),A=chars[CH.cur],bgIds=S.bgs.map(b=>String(b.bg)).filter(k=>k[0]==='u'&&BGF[+k.slice(1)]).map(k=>+k.slice(1));
-  const pfIds=(S.props||[]).map(p=>p.fid).filter(id=>PF[id]),ids=[...new Set([...chars.flatMap(c=>c.ids),...bgIds,...pfIds])].filter(id=>FM(id));
-  return{v:3,app:'wigglebuddy',fmt:FMT.key,step:S.step,uid:K.uid,kit:A.kit,files:ids.map(id=>{const f=FM(id);return{id,name:f.name,sk:skOf(f),tv:f.tv?1:0,glb:f.glb?1:0,bg:f.isBg?1:0,pf:f.isProp?1:0,pic:PICF[id]?1:0}}),keys:A.keys,pose:S.pose,fps:S.fps,smooth:!!S.smooth,bg:S.bgs[0].bg,bgs:S.bgs,vfx:S.vfx||[],props:S.props||[],texts:S.texts||[],cur:CH.cur,chars:chars.map(({ids,...r})=>r)}}
+  const pfIds=(S.props||[]).map(p=>p.fid).filter(id=>PF[id]).concat((S.sounds||[]).map(e=>e.fid).filter(id=>id&&SNDF[id])),ids=[...new Set([...chars.flatMap(c=>c.ids),...bgIds,...pfIds])].filter(id=>FM(id));
+  return{v:3,app:'wigglebuddy',fmt:FMT.key,step:S.step,uid:K.uid,kit:A.kit,files:ids.map(id=>{const f=FM(id);return{id,name:f.name,sk:skOf(f),tv:f.tv?1:0,glb:f.glb?1:0,bg:f.isBg?1:0,pf:f.isProp?1:0,pic:PICF[id]?1:0,snd:SNDF[id]?1:0}}),keys:A.keys,pose:S.pose,fps:S.fps,smooth:!!S.smooth,bg:S.bgs[0].bg,bgs:S.bgs,vfx:S.vfx||[],props:S.props||[],texts:S.texts||[],sounds:S.sounds||[],duck:S.duck!==false,cur:CH.cur,chars:chars.map(({ids,...r})=>r)}}
 const fileBlob=f=>f.blob?Promise.resolve(f.blob):f.blobP?f.blobP:fetch(f.url).then(r=>r.blob()).then(b=>(f.blob=b));
 const PS={last:'',busy:false,have:new Set(),restoring:false,be:null,map:{},lastT:0};
 function setStat(t,ok){const e=$('saveStat');if(e){e.textContent=t;e.classList.toggle('ok',!!ok)}}
@@ -3880,11 +3999,11 @@ async function loadProject(p,getBlob){
   PS.restoring=true;try{
     stopPlay();{const me=chA();CH.list=[me];CH.cur=0}S.mode='kit';kitReset();K.snap=true;S.src=null;S.pose=newPose();S.keys=[];S.face='none';S.chatter=false;
     if(p.fmt&&FMTS[p.fmt]&&FMT.key!==p.fmt)setFormat(p.fmt);
-    const fm=K.fmap={};for(const x of p.files){const b=await getBlob(x);if(!b)continue;const url=URL.createObjectURL(b);if(x.glb){fm[x.id]={id:x.id,name:x.name,url,blob:b,sk:x.sk,tv:true,glb:true};continue}let img;try{img=await loadImg(url)}catch(e){continue}fm[x.id]={id:x.id,name:x.name,url,img,blob:b,sk:x.sk,tv:!!x.tv};if(x.bg){fm[x.id].isBg=true;BGF[x.id]=fm[x.id];BG.n=Math.max(BG.n,x.id-BG.base)}if(x.pf){fm[x.id].isProp=true;PF[x.id]=fm[x.id];PFN.n=Math.max(PFN.n,x.id-PFN.base)}}
+    const fm=K.fmap={};for(const x of p.files){const b=await getBlob(x);if(!b)continue;const url=URL.createObjectURL(b);if(x.snd){fm[x.id]={id:x.id,name:x.name,blob:b,sk:x.sk,snd:true};SNDF[x.id]=fm[x.id];sndN=Math.max(sndN,x.id);continue}if(x.glb){fm[x.id]={id:x.id,name:x.name,url,blob:b,sk:x.sk,tv:true,glb:true};continue}let img;try{img=await loadImg(url)}catch(e){continue}fm[x.id]={id:x.id,name:x.name,url,img,blob:b,sk:x.sk,tv:!!x.tv};if(x.bg){fm[x.id].isBg=true;BGF[x.id]=fm[x.id];BG.n=Math.max(BG.n,x.id-BG.base)}if(x.pf){fm[x.id].isProp=true;PF[x.id]=fm[x.id];PFN.n=Math.max(PFN.n,x.id-PFN.base)}}
     K.uid=Math.max(p.uid||0,...Object.keys(fm).map(Number),0);restoreK(p.kit);
     {const A0=p.chars&&p.chars[Math.min(p.cur||0,p.chars.length-1)];if(A0&&A0.pic)picApply(A0.pic,fm)}
     S.keys=(p.keys||[]).map(k=>({...k,img:''}));S.fi=S.keys.length?0:-1;S.thumbQ=S.keys.map((_,i)=>i);
-    if(p.pose)S.pose=clonePose(p.pose);if(p.fps){S.fps=p.fps;$('fps').value=p.fps;$('fpsVal').textContent=p.fps+' fps'}S.smooth=!!p.smooth;if(p.bg)S.bg=p.bg;S.bgs=p.bgs&&p.bgs.length?p.bgs.map(b=>({...b})):[{at:0,bg:S.bg,fit:'fill'}];S.vfx=(p.vfx||[]).map(e=>({...e}));S.props=(p.props||[]).map(e=>({...e}));S.texts=(p.texts||[]).map(e=>({...e}));chLoadAll(p,fm);
+    if(p.pose)S.pose=clonePose(p.pose);if(p.fps){S.fps=p.fps;$('fps').value=p.fps;$('fpsVal').textContent=p.fps+' fps'}S.smooth=!!p.smooth;if(p.bg)S.bg=p.bg;S.bgs=p.bgs&&p.bgs.length?p.bgs.map(b=>({...b})):[{at:0,bg:S.bg,fit:'fill'}];S.vfx=(p.vfx||[]).map(e=>({...e}));S.props=(p.props||[]).map(e=>({...e}));S.texts=(p.texts||[]).map(e=>({...e}));S.sounds=(p.sounds||[]).map(e=>({...e}));S.duck=p.duck!==false;chLoadAll(p,fm);
     K.hist=[];K.redo=[];goStep(Math.min(4,Math.max(2,p.step||2)));if(S.step===4&&S.keys.length)selectFrame(0);syncHist();renderChars();renderBgScenes();
   }finally{PS.restoring=false}PS.last=JSON.stringify(projState())}
 async function restoreSaved(){const be=await backend();
