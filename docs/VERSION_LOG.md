@@ -333,3 +333,4 @@ Goal: make office-sitcom Shorts like the Scaler "Manager discovered AI" Short. V
 - Alive: characters breathe, sway and blink gently while the background stays still (🌬️ Alive tick box in Animate).
 - Gestures: point, shrug, cross arms, panic, think, facepalm, explain, talk, nod, shake head, angry, thumbs up. Choose how long each one lasts.
 - Several picture characters in one scene: ➕ now asks "one picture" or "separate part pictures", so a Boss and an IT guy can stand together.
+- Picture characters are now saved: auto-save, 💾 Save and 📂 Open keep the picture, its cut and all frames (before, only part-picture characters were saved).

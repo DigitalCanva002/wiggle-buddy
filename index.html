@@ -3395,7 +3395,7 @@ function withChar(c,fn){const a=chA();if(c===a)return fn();const st=S.step;chSav
 function chFresh(c,uidBase){c.K={files:[],st:{},joints:null,pick:null,sel:null,pivots:false,target:null,say:null,uid:uidBase,open:{},jman:false};
   c.KSLOTS=KBASE_SLOTS.map(x=>({...x}));c.KS={};c.KSLOTS.forEach(x=>c.KS[x.k]=x);
   c.s={pose:newPose(),keys:[],fi:-1,face:'none',chatter:false,joints:null,rig:null,hair:{a:0,v:0,ph:null},keyIdx:0,thumbQ:[],thumbFor:null,sideR:'R',sideL:'L',groundY:null,src:null,mode:'kit'}}
-function FM(id){return BGF[id]||PF[id]||K.fmap&&K.fmap[id]||(CH.list.find(c=>c.K&&c.K.fmap&&c.K.fmap[id])||{K:{fmap:{}}}).K.fmap[id]||K.files.find(f=>f.id===id)}
+function FM(id){return BGF[id]||PF[id]||PICF[id]||K.fmap&&K.fmap[id]||(CH.list.find(c=>c.K&&c.K.fmap&&c.K.fmap[id])||{K:{fmap:{}}}).K.fmap[id]||K.files.find(f=>f.id===id)}
 function chN(){return Math.max(0,...CH.list.map(c=>(c===chA()?S.keys:c.s.keys||[]).length))}
 function chTick(t){CH.N=chN();CH.fiA=S.fi;CH.gt=S.play==='frames'&&CH.N?(Math.max(0,(t-S.t0)*S.fps))%CH.N:Math.max(0,S.fi);CH.gi=S.play==='frames'&&CH.N?Math.floor(Math.max(0,(t-S.t0)*S.fps))%CH.N:Math.max(0,S.fi)}
 function chPlace(c){const p=c.place||{x:0,s:1};ctx.translate(LW/2+p.x,GROUND);ctx.scale(p.s,p.s);ctx.translate(-LW/2,-GROUND)}
@@ -3426,7 +3426,7 @@ function chSwitch(i,frame){if(i===CH.cur||!CH.list[i])return;stopPlay();const fi
 function chAdd(kind){if(CH.list.length>=CHMAX){toast('Up to 4 characters in one scene');return}if(!kind){chAddMenu();return}stopPlay();
   chSave(chA());const c=chNew('Buddy '+(CH.list.length+1),CHE.find(e=>!CH.list.some(x=>x.emo===e))||'🙂');chFresh(c,(CH.seq++)*1000000);
   const z=Math.max(...CH.list.map(x=>x.z||0));c.z=z+1;CH.list.push(c);CH.cur=CH.list.length-1;chLoad(c);chSpread();
-  if(kind==='pic'){S.mode='draw';S.src=null;S.step=1;CH.pendingPic=c;goStep(1);chUI();$('file').click();toast(`${c.emo} ${c.name} added: pick a picture of this character`);return}
+  if(kind==='pic'){kitReset();S.mode='draw';S.src=null;S.step=1;CH.pendingPic=c;goStep(1);chUI();$('file').click();toast(`${c.emo} ${c.name} added: pick a picture of this character`);return}
   startKit();chUI();toast(`${c.emo} ${c.name} added! Put this character's pictures in the 🗂️ Puppet folders`)}
 function chAddMenu(){let m=$('chAddMenu');if(!m){m=document.createElement('div');m.id='chAddMenu';m.className='card';m.style.cssText='position:fixed;z-index:90;padding:10px;display:flex;flex-direction:column;gap:8px;min-width:230px';
     m.innerHTML='<b>New character from…</b><button class="btn" data-k="pic"><span class="e">🖼️</span>One picture (AI cuts it)</button><button class="btn" data-k="kit"><span class="e">🧩</span>Separate part pictures</button><button class="mini" data-k="">Cancel</button>';
@@ -3483,7 +3483,7 @@ function chLoadAll(p,fm){const me=chA();me.place={x:0,s:1,auto:true};me.z=0;CH.s
   if(!p.chars||!p.chars.length)return;const ci=Math.min(p.cur||0,p.chars.length-1),A=p.chars[ci];Object.assign(me,{name:A.name||'Buddy 1',emo:A.emo||CHE[0],place:A.place||me.place,z:A.z||0,step:A.step||2});
   if(p.chars.length<2)return;chSave(me);const L=[];
   p.chars.forEach((d,i)=>{if(i===ci){L.push(me);return}const c=chNew(d.name||'Buddy',d.emo||CHE[i]);c.place=d.place||{x:0,s:1,auto:true};c.z=d.z||0;c.step=Math.min(4,Math.max(2,d.step||2));chFresh(c,d.uid||0);
-    chLoad(c);kitReset();K.snap=true;K.fmap=fm;K.uid=d.uid||0;try{restoreK(d.kit)}catch(e){console.warn('char',e)}S.keys=(d.keys||[]).map(k=>({...k,img:''}));S.fi=S.keys.length?0:-1;S.thumbQ=S.keys.map((_,i)=>i);if(d.pose)S.pose=clonePose(d.pose);
+    chLoad(c);kitReset();K.snap=true;K.fmap=fm;K.uid=d.uid||0;try{restoreK(d.kit)}catch(e){console.warn('char',e)}if(d.pic)picApply(d.pic,fm);else{S.mode='kit';S.src=null}S.keys=(d.keys||[]).map(k=>({...k,img:''}));S.fi=S.keys.length?0:-1;S.thumbQ=S.keys.map((_,i)=>i);if(d.pose)S.pose=clonePose(d.pose);
     for(const f of CHF)c.s[f]=S[f];chLoad(me);L.push(c)});
   CH.list=L;CH.cur=ci;CH.seq=1+Math.max(0,...p.chars.map(d=>Math.floor((d.uid||0)/1e6)))}
 /* ================= 3D model (.glb) from a free open-source generator (Microsoft TRELLIS, MIT; StdGEN for anime) =================
@@ -3722,14 +3722,29 @@ const PDB={db:null};
 function pdb(){if(PDB.db)return Promise.resolve(PDB.db);return new Promise((res,rej)=>{try{const q=indexedDB.open('wigglebuddy',1);q.onupgradeneeded=()=>{const d=q.result;d.createObjectStore('meta');d.createObjectStore('blobs')};q.onsuccess=()=>{PDB.db=q.result;res(PDB.db)};q.onerror=()=>rej(q.error)}catch(e){rej(e)}})}
 function ptx(store,mode,fn){return pdb().then(d=>new Promise((res,rej)=>{const t=d.transaction(store,mode),os=t.objectStore(store);let out;const r=fn(os);if(r)r.onsuccess=()=>out=r.result;t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)}))}
 const pGet=(st,k)=>ptx(st,'readonly',os=>os.get(k)),pPut=(st,k,v)=>ptx(st,'readwrite',os=>os.put(v,k)),pKeys=st=>ptx(st,'readonly',os=>os.getAllKeys());
+// V10: a picture character's picture and its cut map are saved as two picture files
+const PICF={};let picN=9e8;
+function picHash(a){let h=a.length|0;for(let i=0;i<a.length;i+=5)h=(Math.imul(h,31)+a[i])|0;return h}
+function picFile(name,mk){const id=++picN,f={id,name,blobP:null};f.blobP=new Promise(res=>{const c=mk();c.toBlob(b=>res(b),'image/png')}).then(b=>(f.blob=b));PICF[id]=f;return id}
+function picRefs(){if(S.mode==='kit'||!S.src||!S.joints)return null;const src=S.src,part=S.part;
+  if(!src._fid)src._fid=picFile('picture.png',()=>src);
+  let pf=null;if(part&&part.length===S.w*S.h){const h=picHash(part);if(!part._pf||part._pf.h!==h){const w=S.w,H=S.h,cp=part.slice();part._pf={h,fid:picFile('cut.png',()=>{const c=document.createElement('canvas');c.width=w;c.height=H;const g=c.getContext('2d'),id=g.createImageData(w,H);for(let i=0;i<cp.length;i++){id.data[i*4]=cp[i];id.data[i*4+3]=255}g.putImageData(id,0,0);return c})}}pf=part._pf.fid}
+  return{src:src._fid,part:pf,w:S.w,h:S.h,ox:S.ox,oy:S.oy,joints:S.joints,jver:S.jver||1,startRx:S.startRx??null,sideL:S.sideL,sideR:S.sideR}}
+function picApply(pc,fm){const f=fm[pc.src];if(!f||!f.img)return false;const w=pc.w,h=pc.h,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(f.img,0,0,w,h);
+  const od=g.getImageData(0,0,w,h).data,al=new Uint8Array(w*h);for(let i=0;i<w*h;i++)al[i]=od[i*4+3];c._fid=pc.src;PICF[pc.src]=f;picN=Math.max(picN,pc.src,pc.part||0);
+  Object.assign(S,{mode:'draw',srcOrig:c,src:c,alpha:al,srcData:od,w,h,ox:pc.ox,oy:pc.oy,joints:pc.joints,jver:pc.jver||1,layers:null,ovl:null,undo:[],redo:[],rig:null,part:null});
+  if(pc.startRx!=null)S.startRx=pc.startRx;if(pc.sideL)S.sideL=pc.sideL;if(pc.sideR)S.sideR=pc.sideR;
+  const pf=pc.part&&fm[pc.part];if(pf&&pf.img){PICF[pc.part]=pf;const q=document.createElement('canvas');q.width=w;q.height=h;const qg=q.getContext('2d',{willReadFrequently:true});qg.drawImage(pf.img,0,0);const d=qg.getImageData(0,0,w,h).data,part=new Uint8Array(w*h);for(let i=0;i<w*h;i++)part[i]=d[i*4];part._pf={h:picHash(part),fid:pc.part};S.part=part;S.partFor=S.jver}
+  return true}
+const projReady=()=>S.step>=2&&(S.mode==='kit'||!!(S.src&&S.joints));
 const skOf=f=>f.sk||(f.sk=Date.now().toString(36)+Math.random().toString(36).slice(2,9));
 function projIds(){const ids=new Set(K.files.map(f=>f.id));KSLOTS.forEach(s=>K.st[s.k].items.forEach(it=>ids.add(it.f.id)));return[...ids]}
 function projState(){const a=chA();chSave(a);
-  const one=c=>withChar(c,()=>({name:c.name,emo:c.emo,place:c.place,z:c.z||0,step:c===a?S.step:c.step,uid:K.uid,kit:snapK(),ids:projIds(),keys:S.keys.map(({img,...r})=>r),pose:S.pose}));
+  const one=c=>withChar(c,()=>{const pic=picRefs();return{name:c.name,emo:c.emo,place:c.place,z:c.z||0,step:c===a?S.step:c.step,uid:K.uid,kit:snapK(),pic,ids:[...projIds(),...(pic?[pic.src,pic.part].filter(Boolean):[])],keys:S.keys.map(({img,...r})=>r),pose:S.pose}});
   const chars=CH.list.map(one),A=chars[CH.cur],bgIds=S.bgs.map(b=>String(b.bg)).filter(k=>k[0]==='u'&&BGF[+k.slice(1)]).map(k=>+k.slice(1));
   const pfIds=(S.props||[]).map(p=>p.fid).filter(id=>PF[id]),ids=[...new Set([...chars.flatMap(c=>c.ids),...bgIds,...pfIds])].filter(id=>FM(id));
-  return{v:3,app:'wigglebuddy',fmt:FMT.key,step:S.step,uid:K.uid,kit:A.kit,files:ids.map(id=>{const f=FM(id);return{id,name:f.name,sk:skOf(f),tv:f.tv?1:0,glb:f.glb?1:0,bg:f.isBg?1:0,pf:f.isProp?1:0}}),keys:A.keys,pose:S.pose,fps:S.fps,smooth:!!S.smooth,bg:S.bgs[0].bg,bgs:S.bgs,vfx:S.vfx||[],props:S.props||[],cur:CH.cur,chars:chars.map(({ids,...r})=>r)}}
-const fileBlob=f=>f.blob?Promise.resolve(f.blob):fetch(f.url).then(r=>r.blob()).then(b=>(f.blob=b));
+  return{v:3,app:'wigglebuddy',fmt:FMT.key,step:S.step,uid:K.uid,kit:A.kit,files:ids.map(id=>{const f=FM(id);return{id,name:f.name,sk:skOf(f),tv:f.tv?1:0,glb:f.glb?1:0,bg:f.isBg?1:0,pf:f.isProp?1:0,pic:PICF[id]?1:0}}),keys:A.keys,pose:S.pose,fps:S.fps,smooth:!!S.smooth,bg:S.bgs[0].bg,bgs:S.bgs,vfx:S.vfx||[],props:S.props||[],cur:CH.cur,chars:chars.map(({ids,...r})=>r)}}
+const fileBlob=f=>f.blob?Promise.resolve(f.blob):f.blobP?f.blobP:fetch(f.url).then(r=>r.blob()).then(b=>(f.blob=b));
 const PS={last:'',busy:false,have:new Set(),restoring:false,be:null,map:{},lastT:0};
 function setStat(t,ok){const e=$('saveStat');if(e){e.textContent=t;e.classList.toggle('ok',!!ok)}}
 const okStat=()=>setStat('✅ Saved '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),true);
@@ -3761,7 +3776,7 @@ async function idbPut(st){for(const x of st.files){if(PS.have.has(x.sk))continue
   await pPut('meta','project',st);const keep=new Set(st.files.map(f=>f.sk)),gone=[...PS.have].filter(k=>!keep.has(k));
   if(gone.length){await ptx('blobs','readwrite',os=>{gone.forEach(k=>os.delete(k))});gone.forEach(k=>PS.have.delete(k))}}
 async function autoSave(force){
-  if(PS.busy||PS.restoring||S.mode!=='kit'||S.step<2||S.play&&!force)return;
+  if(PS.busy||PS.restoring||!projReady()||S.play&&!force)return;
   const be=await backend();if(be==='none')return;
   let st;try{st=projState()}catch(e){return}const sig=JSON.stringify(st);if(sig===PS.last&&!force)return;
   if(be==='cloud'&&!force&&Date.now()-PS.lastT<3000){setStat('✏️ Changes… saving soon');return}
@@ -3769,7 +3784,7 @@ async function autoSave(force){
   catch(e){const c=e&&e.code||'';console.warn('autosave',e);PS.lastT=Date.now()+20000;
     setStat(c==='quota_exceeded'||c==='quota_or_state'?'⚠️ Storage full: use 💾 Save':c==='upstream_auth'?'⚠️ Sign-in expired: reload the page':'⚠️ Not saved'+(c?' ('+c+')':'')+': trying again');$('saveStat').title=(e&&e.message)||String(e)}PS.busy=false}
 setInterval(autoSave,2000);
-addEventListener('beforeunload',e=>{if(S.mode!=='kit'||S.step<2)return;let sig='';try{sig=JSON.stringify(projState())}catch(x){}if(PS.busy||sig!==PS.last){autoSave(true);e.preventDefault();e.returnValue=''}});
+addEventListener('beforeunload',e=>{if(!projReady())return;let sig='';try{sig=JSON.stringify(projState())}catch(x){}if(PS.busy||sig!==PS.last){autoSave(true);e.preventDefault();e.returnValue=''}});
 addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')autoSave(true)});
 async function loadProject(p,getBlob){
   if(!p||p.app!=='wigglebuddy'||!p.kit)throw new Error('not a project');
@@ -3778,6 +3793,7 @@ async function loadProject(p,getBlob){
     if(p.fmt&&FMTS[p.fmt]&&FMT.key!==p.fmt)setFormat(p.fmt);
     const fm=K.fmap={};for(const x of p.files){const b=await getBlob(x);if(!b)continue;const url=URL.createObjectURL(b);if(x.glb){fm[x.id]={id:x.id,name:x.name,url,blob:b,sk:x.sk,tv:true,glb:true};continue}let img;try{img=await loadImg(url)}catch(e){continue}fm[x.id]={id:x.id,name:x.name,url,img,blob:b,sk:x.sk,tv:!!x.tv};if(x.bg){fm[x.id].isBg=true;BGF[x.id]=fm[x.id];BG.n=Math.max(BG.n,x.id-BG.base)}if(x.pf){fm[x.id].isProp=true;PF[x.id]=fm[x.id];PFN.n=Math.max(PFN.n,x.id-PFN.base)}}
     K.uid=Math.max(p.uid||0,...Object.keys(fm).map(Number),0);restoreK(p.kit);
+    {const A0=p.chars&&p.chars[Math.min(p.cur||0,p.chars.length-1)];if(A0&&A0.pic)picApply(A0.pic,fm)}
     S.keys=(p.keys||[]).map(k=>({...k,img:''}));S.fi=S.keys.length?0:-1;S.thumbQ=S.keys.map((_,i)=>i);
     if(p.pose)S.pose=clonePose(p.pose);if(p.fps){S.fps=p.fps;$('fps').value=p.fps;$('fpsVal').textContent=p.fps+' fps'}S.smooth=!!p.smooth;if(p.bg)S.bg=p.bg;S.bgs=p.bgs&&p.bgs.length?p.bgs.map(b=>({...b})):[{at:0,bg:S.bg,fit:'fill'}];S.vfx=(p.vfx||[]).map(e=>({...e}));S.props=(p.props||[]).map(e=>({...e}));chLoadAll(p,fm);
     K.hist=[];K.redo=[];goStep(Math.min(4,Math.max(2,p.step||2)));if(S.step===4&&S.keys.length)selectFrame(0);syncHist();renderChars();renderBgScenes();
@@ -3790,13 +3806,13 @@ async function restoreSaved(){const be=await backend();
       if(d.proj)p=JSON.parse(d.proj);else if(d.chunks){let js='';for(let i=0;i<d.chunks;i++){const c=await PS.coll.doc('projc_'+i).get();js+=c.exists?c.data().t:''}p=JSON.parse(js)}else if(d.projAsset)p=await (await fetch('/_blob/'+d.projAsset)).json();
       get=x=>cloudBlob(PS.map[x.sk])}
     if(!p||!p.files||!p.files.length){setStat('☁️ Saves as you work');return}
-    if(S.mode==='kit'&&S.step>=2)return; // already working on something new
+    if(projReady())return; // already working on something new
     setStat('⏳ Opening your project…');await loadProject(p,get);okStat();toast('👋 Welcome back! Your buddy and all your pictures are here')}
   catch(e){setStat('☁️ Saves as you work')}}
 async function wipeSaved(){const be=await backend();
   if(be==='idb'){await ptx('meta','readwrite',os=>os.clear());await ptx('blobs','readwrite',os=>os.clear());PS.have.clear()}
   else if(be==='cloud'){for(const id of Object.values(PS.map)){if(String(id).startsWith('db:'))await PS.coll.doc('pic_'+id.slice(3)).delete().catch(()=>{});else if(PS.as)await PS.as.delete(id).catch(()=>{})}PS.map={};await PS.ref.delete()}}
-$('projSave').onclick=async()=>{if(S.mode!=='kit'||S.step<2){toast('Build a buddy from parts first, then 💾 Save');return}
+$('projSave').onclick=async()=>{if(!projReady()){toast('Make a buddy first, then 💾 Save');return}
   try{toast('📦 Packing your project…');await loadJSZip();const z=new JSZip(),st=projState();z.file('project.json',JSON.stringify(st));
     for(const x of st.files)z.file('pictures/'+x.id+'.png',await fileBlob(FM(x.id)));
     const data=await z.generateAsync({type:'uint8array'});const d=new Date(),nm=`my-buddy-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.wiggle`;await saveFile(nm,data)}
