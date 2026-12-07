@@ -334,3 +334,4 @@ Goal: make office-sitcom Shorts like the Scaler "Manager discovered AI" Short. V
 - Gestures: point, shrug, cross arms, panic, think, facepalm, explain, talk, nod, shake head, angry, thumbs up. Choose how long each one lasts.
 - Several picture characters in one scene: ➕ now asks "one picture" or "separate part pictures", so a Boss and an IT guy can stand together.
 - Picture characters are now saved: auto-save, 💾 Save and 📂 Open keep the picture, its cut and all frames (before, only part-picture characters were saved).
+- Text (new step 9): top banner, full-screen cards ("AN HOUR LATER…") and captions. Captions find a free spot so they never cover a character; several lines become captions one after another. Saved with the project and shown in the timeline.
