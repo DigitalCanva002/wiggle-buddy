@@ -142,6 +142,7 @@ main.kit.nolib #tree{display:none}
 main.port #stagewrap{max-width:min(100%,calc((100vh - 110px)*9/16));margin-inline:auto;width:100%}
 .trayh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
 .mini.wide{width:auto;padding:0 10px;font:inherit;font-size:13px;font-weight:800;background:#E3D7FF}
+.mini.tag{width:auto;padding:0 10px;margin:0;font:inherit;font-size:13px;font-weight:800;white-space:nowrap}.mini.tag.on{background:var(--sun)}
 .aibusy{margin:4px 0 8px;font-weight:800;font-size:14px;color:#5B2DB5;animation:pulse 1.2s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.45}}
 @media(prefers-reduced-motion:reduce){.aibusy{animation:none}}
@@ -156,6 +157,7 @@ main.port #stagewrap{max-width:min(100%,calc((100vh - 110px)*9/16));margin-inlin
 .trow.scn .tlab{height:22px;font-size:13px;border-width:2px}
 .scell{flex:0 0 auto;width:74px;height:22px;border-radius:7px;font:800 11px/22px "Baloo 2",sans-serif;color:#fff;padding:0 6px;cursor:pointer;white-space:nowrap;overflow:hidden}
 .scell.cont{opacity:.55}
+.trow.scn.thin{margin-top:-2px}.trow.scn.thin .scell{height:17px;line-height:17px;font-size:10px}.trow.scn.thin .tlab,body.studio .trow.scn.thin .tlab{height:17px;font-size:11px}
 .bgchips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
 .bgchip{position:relative;border:3px solid var(--ink);border-radius:10px;background:#fff;padding:4px 8px;font:800 13px "Baloo 2",sans-serif;cursor:pointer;display:flex;align-items:center;gap:6px;min-height:40px}
 .bgchip.on{border-color:var(--grape);box-shadow:0 0 0 3px var(--grape)}.bgchip img{width:46px;height:28px;object-fit:cover;border-radius:5px}
@@ -520,6 +522,10 @@ body.mob main:not(.port) ~ #sideTab{bottom:calc(var(--railH) + 10px)}
         <div class="sec">Look at</div><div class="row" id="cmOn"></div>
         <div class="sec">Move</div><div class="row" id="cmMoves"></div>
         <div class="sec">Tilt</div><div class="speed"><span title="Tilt left">↙️</span><input type="range" id="cmTilt" min="-15" max="15" value="0" aria-label="Camera tilt"><span title="Tilt right">↘️</span></div>
+        <div class="sec">✂️ Cuts <span class="tiny">From the frame you are on, film…</span></div>
+        <div id="cmCuts"></div>
+        <label class="tiny" style="display:flex;gap:6px;align-items:center;margin:4px 0"><input type="checkbox" id="cmPunch"> 💥 Punch-in (a quick zoom bump when it cuts)</label>
+        <div class="bgchips" id="cmCutList"></div>
         <div class="row"><button class="btn" id="fxPlay6"><span class="e">▶️</span>Play</button><button class="btn wide2" id="fxMovie6"><span class="e">🎬</span>Save movie (.mp4)</button></div>
       </div>
     </section>
@@ -1242,6 +1248,9 @@ function drawBendy(pc){if(!bendGL()){for(const q of pc.parts){skinPiece(q,S._M);
   gl.drawElements(gl.TRIANGLES,pc.T.length,gl.UNSIGNED_SHORT,0);ctx.drawImage(c,0,0,W,H,x0,y0,bw,bh)}
 const affMul=(A,B)=>[A[0]*B[0]+A[2]*B[1],A[1]*B[0]+A[3]*B[1],A[0]*B[2]+A[2]*B[3],A[1]*B[2]+A[3]*B[3],A[0]*B[4]+A[2]*B[5]+A[4],A[1]*B[4]+A[3]*B[5]+A[5]];
 const affPt=(A,p)=>[A[0]*p[0]+A[2]*p[1]+A[4],A[1]*p[0]+A[3]*p[1]+A[5]];
+// V10: the face's own skin colour (most common warm colour in the head), so a blink never shows glasses or hair colour
+function skinOf(o,hole,w,h){const H=new Map();let tot=0;for(let i=0;i<w*h;i++){if(hole[i]||o[i*4+3]<220)continue;const r=o[i*4],g=o[i*4+1],b=o[i*4+2];if(r+g+b<210||r<g-6||r-b<18||Math.max(r,g,b)-Math.min(r,g,b)<22)continue;const k=(r>>4)<<8|(g>>4)<<4|b>>4;H.set(k,(H.get(k)||0)+1);tot++}
+  if(tot<40)return null;let bk=-1,bn=0;for(const [k,n] of H)if(n>bn){bn=n;bk=k}let r=0,g=0,b=0,n=0;for(let i=0;i<w*h;i++){if(hole[i]||o[i*4+3]<220)continue;const k=(o[i*4]>>4)<<8|(o[i*4+1]>>4)<<4|o[i*4+2]>>4;if(k===bk){r+=o[i*4];g+=o[i*4+1];b+=o[i*4+2];n++}}return n?[r/n,g/n,b/n]:null}
 function fillHoles(o,hole,w,h){let left=0;for(let i=0;i<w*h;i++)if(hole[i])left++;
   for(const skipDark of [true,false]){let guard=0;while(left&&guard++<400){const nx=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(!hole[i])continue;let r=0,g=0,b=0,n=0;
       for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=w||Y>=h)continue;const j=Y*w+X;if(hole[j]||o[j*4+3]<200||skipDark&&o[j*4]+o[j*4+1]+o[j*4+2]<240)continue;r+=o[j*4];g+=o[j*4+1];b+=o[j*4+2];n++}
@@ -1274,7 +1283,7 @@ function makeSolid(pieces,J,bones){
     if(pc.p===PK.head){const hole=new Uint8Array(cw*ch);let any=0;for(let y=0;y<ch;y++)for(let x=0;x<cw;x++){const i=(y+y0)*w+x+x0;if(take[i]&&faceOwn(part[i])){hole[y*cw+x]=1;any=1}}
       if(any){// grow a 2px ring so outlines of the eyes go too, then fill from the edges inward with nearby skin
         const h2=hole.slice();for(let y=0;y<ch;y++)for(let x=0;x<cw;x++)if(hole[y*cw+x])for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<cw&&Y<ch&&o[(Y*cw+X)*4+3]>200)h2[Y*cw+X]=1}
-        fillHoles(o,h2,cw,ch)}}
+        const sk=skinOf(o,h2,cw,ch);if(sk){for(let i=0;i<cw*ch;i++)if(h2[i]){o[i*4]=sk[0];o[i*4+1]=sk[1];o[i*4+2]=sk[2];o[i*4+3]=255}}else fillHoles(o,h2,cw,ch)}}
     g.putImageData(id,0,0);
     Object.assign(pc,{solid:true,bi,simg:c,sx:x0+S.ox,sy:y0+S.oy,sw:cw,sh:ch,def:new Float32Array(8),nv:4});
     if(P.end!=null){const jv=J[P.k];let far=-1,tx=jv[0],ty=jv[1];for(let i=0;i<N;i++)if(part[i]===pc.p){const X=i%w+S.ox,Y=(i/w|0)+S.oy,dd=(X-jv[0])**2+(Y-jv[1])**2;if(dd>far){far=dd;tx=X;ty=Y}}
@@ -1539,6 +1548,7 @@ function goStep(n){
   if(!kit&&n>=3&&(!S.part||S.partFor!==S.jver)){const found=autoCut();if(n===3)toast(found?'✂️ I cut your buddy into pieces! Found the face too ✨':'✂️ I cut your buddy into pieces!')}
   if(!kit&&n===3){buildOverlay();if(S.pop)buildLayers()}
   if(n>=4)kit?buildKitRig():buildRig();
+  if(n===4&&CH&&CH.list.length>1&&S.step<4)chSpread();
   if(n<4||n!==S.step){stopPlay();stopRec()}
   S.step=n;
   const show={p1:n===1,p2:n===2&&!kit,p2k:n===2&&kit,p3:n===3&&!kit,p3k:n===3&&kit,p4:n===4,p5:n===5,p6:n===6,p7:n===7,p8:n===8,p9:n===9,p10:n===10};if(kit&&n===3&&(!K.jman||K.partsDirty&&!K.jedit)){fitSkeleton();K.partsDirty=false}if(kit&&n===3)renderRig();S.testing=false;
@@ -2911,6 +2921,8 @@ function lightOf(b){const L=(b&&b.light)||{p:'none'},P=LIGHTS[L.p]||LIGHTS.none,
 function mixW(hex,a){const n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255,m=v=>Math.round(255+(v-255)*a);return`rgb(${m(r)},${m(g)},${m(b)})`}
 function fxCan(k){const c=FX[k]||(FX[k]=document.createElement('canvas'));if(c.width!==cv.width||c.height!==cv.height){c.width=cv.width;c.height=cv.height}return c}
 function fxLayer(i){let c=FX.layers[i];if(!c)c=FX.layers[i]=document.createElement('canvas');if(c.width!==cv.width||c.height!==cv.height){c.width=cv.width;c.height=cv.height}return c}
+// V10: quick cuts. A cut films from its frame until the next cut
+function shotAt(g){let e=null;for(const x of S.shots||[])if(x.at<=g&&(!e||x.at>=e.at))e=x;return e&&e.shot!=='scene'?e:null}
 function sceneU(){const g=CH.gt||0,b=bgAt(Math.floor(g)),nx=S.bgs.find(x=>x.at>b.at),end=nx?nx.at:Math.max(CH.N||1,b.at+1);return Math.max(0,Math.min(1,(g-b.at)/Math.max(1,end-b.at)))}
 function stormFlash(t){const f=((t*.23)%1+1)%1;return f<.02||(f>.035&&f<.05)}
 // the pose a character shows right now (shared by drawing and the camera)
@@ -2918,11 +2930,11 @@ function chPoseNow(c,t){if(c===chA())return{P:currentPose(t),fr:null};let P,fr=n
 function camNote(c,P){try{const f=fk(P),p=c.place||{x:0,s:1},X=x=>LW/2+p.x+(x-LW/2)*p.s,Y=y=>GROUND+(y-GROUND)*p.s,hd=f.jp.head||f.jp.neck||[f.jp.hip[0],f.jp.hip[1]-CHARH*.5];
   c.camI={x:X(f.jp.hip[0]),head:Y(hd[1]-(f.jp.hip[1]-hd[1])*.25),hip:Y(f.jp.hip[1]),g:Y(S.groundY||GROUND),s:p.s}}catch(e){}}
 function camInfoAll(t){for(const c of CH.list){if(c===chA()){if(S.rig)camNote(c,currentPose(t))}else withChar(c,()=>{if(!S.rig)chEnsureRig();if(S.rig){const {P}=chPoseNow(c,t);camNote(c,P)}})}}
-function camApply(t){if(!camOn())return;const b=bgAt(CH.gi||0),shk=vfxShake(),cm=b.cam||{shot:'wide',on:-1,move:'none',tilt:0};if(!shk&&(cm.shot==='wide'||!cm.shot)&&(!cm.move||cm.move==='none')&&!cm.tilt)return;
+function camApply(t){if(!camOn())return;const b=bgAt(CH.gi||0),shk=vfxShake(),sc=shotAt(CH.gt||0),cm=sc?{shot:sc.shot,on:sc.on,move:sc.punch?'punch':'none',tilt:0}:b.cam||{shot:'wide',on:-1,move:'none',tilt:0};if(!shk&&(cm.shot==='wide'||!cm.shot)&&(!cm.move||cm.move==='none')&&!cm.tilt)return;
   camInfoAll(t);const sel=cm.on>=0&&CH.list[cm.on]?[CH.list[cm.on]]:CH.list.filter(c=>c.camI);let z=(SHOTS[cm.shot]||SHOTS.wide)[2],fx=LW/2,fy=LH/2;
   if(sel.length&&cm.shot&&cm.shot!=='wide'){const I=sel.map(c=>c.camI).filter(Boolean);if(I.length){const ax=I.reduce((a,i)=>a+i.x,0)/I.length,hd=Math.min(...I.map(i=>i.head)),hp=I.reduce((a,i)=>a+i.hip,0)/I.length,gd=Math.max(...I.map(i=>i.g));
       fx=ax;fy=cm.shot==='med'?(hd+gd)/2-(gd-hd)*.08:cm.shot==='close'?hd+(hp-hd)*.32:hd+(hp-hd)*.16;if(I.length>1&&cm.shot!=='med'){const span=Math.max(...I.map(i=>i.x))-Math.min(...I.map(i=>i.x));z=Math.min(z,Math.max(1,LW*.8/(span+LW*.2)))}}}
-  const u=sceneU(),e=u*u*(3-2*u),mv=cm.move||'none';if(mv==='in')z*=1+.45*e;if(mv==='out')z*=1.45-.45*e;
+  const u=sceneU(),e=u*u*(3-2*u),mv=cm.move||'none';if(mv==='punch'){const d=((CH.gt||0)-sc.at)/(S.fps||12);z*=1+.16*Math.max(0,1-d/.35)**2}if(mv==='in')z*=1+.45*e;if(mv==='out')z*=1.45-.45*e;
   if(mv==='panL'||mv==='panR'){z=Math.max(z,1.3);fx+=(mv==='panL'?1:-1)*(.5-e)*LW*.36/z}
   if(mv==='shake'){z*=1.04;fx+=Math.sin(t*37)*5+Math.sin(t*23)*3;fy+=Math.cos(t*31)*4}
   if(shk){z*=1+.05*Math.min(2,shk);fx+=(Math.sin(t*41)*7+Math.sin(t*27)*4)*shk;fy+=(Math.cos(t*35)*6+Math.sin(t*19)*3)*shk}
@@ -2971,7 +2983,7 @@ function drawCast(t){const sc=bgAt(CH.gi||0),lt=lightOf(sc),a=chA(),T=ctx.getTra
 function hexA(hex,a){const n=parseInt(hex.slice(1),16);return`rgba(${n>>16},${n>>8&255},${n&255},${Math.max(0,Math.min(1,a))})`}
 // ---- panels
 function fxScenesHTML(){const cs=curScene();return S.bgs.map((b,i)=>`<div class="bgchip${b===cs?' on':''}" data-si="${i}"><span style="width:12px;height:12px;border-radius:50%;background:${SCOL[i%SCOL.length]}"></span>Scene ${i+1} · frame ${b.at+1} ${esc((LIGHTS[(b.light||{}).p||'none']||LIGHTS.none).e)} ${esc((SHOTS[(b.cam||{}).shot||'wide']||SHOTS.wide)[0])}</div>`).join('')}
-function renderFX(){if(S.step<5)return;const cs=curScene(),lt=lightOf(cs),cm=cs.cam||{shot:'wide',on:-1,move:'none',tilt:0};
+function renderFX(){if(S.step<5)return;try{renderCuts()}catch(e){}const cs=curScene(),lt=lightOf(cs),cm=cs.cam||{shot:'wide',on:-1,move:'none',tilt:0};
   $('fxScenes').innerHTML=fxScenesHTML();$('cmScenes').innerHTML=fxScenesHTML();
   $('ltPresets').innerHTML=Object.entries(LIGHTS).map(([k,v])=>`<button class="btn${lt.p===k?' on':''}" data-lp="${k}"><span class="e">${v.e}</span>${esc(v.n)}</button>`).join('');
   $('ltDir').value=Math.round((lt.dir||0)*100);$('ltSh').value=Math.round((lt.sh||0)*100);$('ltLen').value=Math.round((lt.len??.5)*100);$('ltBr').value=Math.round((lt.br||0)*100);$('ltWarm').value=Math.round((lt.warm||0)*100);$('ltRim').checked=!!lt.rim;
@@ -3213,7 +3225,7 @@ const txSel=()=>(S.texts||[]).find(e=>e.id===TX.sel);
 function txWrap(g,text,maxW){const out=[];for(const para of String(text).split('\n')){const w=para.split(/\s+/).filter(Boolean);let line='';for(const x of w){const tr=line?line+' '+x:x;if(line&&g.measureText(tr).width>maxW){out.push(line);line=x}else line=tr}out.push(line)}return out}
 // where the characters are, in frame units
 function txCharRects(t){if(!S.rig||!S.camT)return[];try{camInfoAll(t)}catch(e){}const v=viewOn()?V:{z:1,x:0,y:0},Vf=new DOMMatrix([dpr*v.z,0,0,dpr*v.z,-v.x*v.z*dpr,-v.y*v.z*dpr]).inverse(),M=Vf.multiply(S.camT),R=[];
-  for(const c of CH.list){const I=c.camI;if(!I)continue;const hw=CHARH*.3*(I.s||1),a=M.transformPoint(new DOMPoint(I.x-hw,I.head-10)),b=M.transformPoint(new DOMPoint(I.x+hw,I.g+8));R.push({x:Math.min(a.x,b.x)-8,y:Math.min(a.y,b.y)-8,w:Math.abs(b.x-a.x)+16,h:Math.abs(b.y-a.y)+16})}return R}
+  for(const c of CH.list){const I=c.camI;if(!I)continue;const hw=CHARH*.3*(I.s||1),a=M.transformPoint(new DOMPoint(I.x-hw,I.head-10-(I.hip-I.head)*.22)),b=M.transformPoint(new DOMPoint(I.x+hw,I.g+8));const q=M.transformPoint(new DOMPoint(I.x,I.hip)),y0=Math.min(a.y,b.y)-8,rr={x:Math.min(a.x,b.x)-8,y:y0,w:Math.abs(b.x-a.x)+16,h:Math.abs(b.y-a.y)+16};R.push(rr);R.push({x:rr.x+rr.w*.15,y:y0,w:rr.w*.7,h:Math.max(20,(q.y-y0)*.55),face:1})}return R}
 const txHit=(a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
 function txFont(px){return `800 ${Math.round(px)}px "Baloo 2",sans-serif`}
 // lay a caption out inside an area: shrink until it fits
@@ -3238,7 +3250,7 @@ function drawTexts(t){const L=S.texts;if(!L||!L.length||S.step<4||S.snapClean)re
     const xs=chars.map(r=>[Math.max(0,r.x),Math.min(LW,r.x+r.w)]).sort((a,b)=>a[0]-b[0]);let px0=m;const gaps=[];for(const [a,b] of xs){if(a-px0>0)gaps.push([px0,a]);px0=Math.max(px0,b)}gaps.push([px0,LW-m]);gaps.sort((a,b)=>(b[1]-b[0])-(a[1]-a[0]));
     for(const [a,b] of gaps.slice(0,2))if(b-a>U*.24)cand.push({x:a+m*.5,y:LH*.12,w:b-a-m,h:LH*.6,al:'mid'});
     let best=null,bestHit=1e18;const base=U*(tall?.065:.062);
-    for(const A of cand){const f=txFit(ctx,e.text||'',A,base),hit=chars.concat(used).reduce((s,r)=>s+txHit(r,f.box),0);if(hit<bestHit){best=f;bestHit=hit}if(!hit)break}
+    for(const A of cand){const f=txFit(ctx,e.text||'',A,base),hit=chars.concat(used).reduce((s,r)=>s+txHit(r,f.box)*(r.face?6:1),0);if(hit<bestHit){best=f;bestHit=hit}if(!hit)break}
     const b=best.box;used.push(b);ctx.save();ctx.translate(b.x+b.w/2,b.y+b.h/2+sl*U*.15);ctx.scale(pop,pop);ctx.fillStyle=C.bg;ctx.strokeStyle=C.fg===('#FFFFFF')?'rgba(0,0,0,.25)':C.fg;ctx.lineWidth=3;
     ctx.beginPath();ctx.roundRect(-b.w/2,-b.h/2,b.w,b.h,best.px*.45);ctx.fill();ctx.stroke();ctx.font=txFont(best.px);ctx.fillStyle=C.fg;const n=best.lines.length;
     const shown=txLinesOut(text,best);shown.forEach((l,i)=>ctx.fillText(l,0,(i-(n-1)/2)*best.px*1.12));ctx.restore()}
@@ -3248,7 +3260,7 @@ function txLinesOut(text,f){let left=text.replace(/\s+/g,' ').trim().split(' ').
 function renderText(){if(S.step!==9)return;const sel=txSel(),k=sel?sel.kind:TX.kind,col=sel?sel.col||0:TX.col,an=sel?sel.anim||'pop':TX.anim;
   $('txKinds').innerHTML=Object.entries(TXK).map(([key,d])=>`<button class="btn${k===key?' on':''}" data-k="${key}"><span class="e">${d.e}</span>${d.n}</button>`).join('');
   $('txCols').innerHTML=TXC.map((c,i)=>`<button class="sw${col===i?' on':''}" data-c="${i}" title="${c.n}" aria-label="${c.n}" style="background:${c.bg};box-shadow:inset 0 0 0 6px ${c.bg},inset 0 0 0 9px ${c.fg}"></button>`).join('');
-  $('txAnims').innerHTML=Object.entries(TXA).map(([key,n])=>`<button class="mini${an===key?' on':''}" data-a="${key}">${n}</button>`).join('');
+  $('txAnims').innerHTML=Object.entries(TXA).map(([key,n])=>`<button class="mini tag${an===key?' on':''}" data-a="${key}">${n}</button>`).join('');
   $('txList').innerHTML=(S.texts||[]).slice().sort((a,b)=>a.at-b.at).map(e=>`<div class="bgchip${e.id===TX.sel?' on':''}" data-id="${e.id}">${TXK[e.kind].e} ${esc((e.text||'').slice(0,22))} · ${(e.at/S.fps).toFixed(1)}s<button class="x" data-x="${e.id}" aria-label="Remove">✕</button></div>`).join('')||'<span class="tiny">No text yet</span>';
   $('txEdit').classList.toggle('hidden',!sel);$('txAdd').innerHTML=sel?'<span class="e">➕</span>Add another':'<span class="e">➕</span>Add at this frame';
   if(sel&&document.activeElement!==$('txText'))$('txText').value=sel.text||'';const ph={banner:'BOSS ka naya AI plan 🤖',card:'AN HOUR LATER…',caption:'One line = one caption'};$('txText').placeholder=ph[k]}
@@ -3271,6 +3283,15 @@ $('txTo').onclick=()=>{const e=txSel();if(!e)return;e.len=Math.max(1,S.fi-e.at+1
 $('txDel').onclick=()=>{S.texts=S.texts.filter(o=>o.id!==TX.sel);TX.sel=null;$('txText').value='';txChanged()};
 $('txDone').onclick=()=>{TX.sel=null;$('txText').value='';renderText()};
 $('fxPlay9').onclick=()=>{$('playBtn').click()};
+function renderCuts(){if(S.step!==6)return;const B=(shot,on,lab)=>`<button class="mini tag" data-shot="${shot}" data-on="${on}">${lab}</button>`;
+  let h=`<div class="row" style="gap:6px">${B('wide',-1,'🏞️ Everyone (wide)')}${CH.list.length>1?B('med',-1,'👥 Everyone (medium)'):''}${B('scene',-1,'↩️ Back to scene camera')}</div>`;
+  CH.list.forEach((c,i)=>{h+=`<div class="row" style="gap:6px;align-items:center"><span class="tiny" style="min-width:80px">${esc(c.emo)} ${esc(c.name)}</span>${B('med',i,'🧍 Medium')}${B('close',i,'🙂 Close-up')}${B('xclose',i,'👀 Very close')}</div>`});
+  $('cmCuts').innerHTML=h;const nm=x=>x.shot==='scene'?'↩️ Scene camera':`${SHOTS[x.shot][0]} ${SHOTS[x.shot][1]}${x.on>=0&&CH.list[x.on]?' · '+CH.list[x.on].emo+' '+CH.list[x.on].name:' · everyone'}${x.punch?' 💥':''}`;
+  $('cmCutList').innerHTML=(S.shots||[]).slice().sort((a,b)=>a.at-b.at).map(x=>`<div class="bgchip" data-go="${x.at}">✂️ ${(x.at/S.fps).toFixed(1)}s ${esc(nm(x))}<button class="x" data-x="${x.id}" aria-label="Remove cut">✕</button></div>`).join('')||'<span class="tiny">No cuts yet: the scene camera films everything</span>'}
+$('cmCuts').onclick=e=>{const b=e.target.closest('[data-shot]');if(!b)return;if(!S.keys.length){toast('Make some frames first in 4 · Animate');return}const at=Math.max(0,S.fi);
+  S.shots=(S.shots||[]).filter(x=>x.at!==at);S.shots.push({id:Date.now()%1e9,at,shot:b.dataset.shot,on:+b.dataset.on,punch:$('cmPunch').checked&&b.dataset.shot!=='scene'});renderCuts();renderKeys();autoSave(true);toast(`✂️ Cut at ${(at/S.fps).toFixed(1)} s`)};
+$('cmCutList').onclick=e=>{const x=e.target.closest('[data-x]');if(x){S.shots=S.shots.filter(o=>o.id!==+x.dataset.x);renderCuts();renderKeys();autoSave(true);return}const g=e.target.closest('[data-go]');if(g&&S.keys.length)selectFrame(Math.min(S.keys.length-1,+g.dataset.go))};
+
 /* ---------- V10: sound (music, voices, effects) ---------- */
 var SNDF={},sndN=9.5e8;
 const SNDK={music:{e:'🎵',n:'Music'},voice:{e:'🗣️',n:'Voice'},sfx:{e:'💥',n:'Sound effect'}};
@@ -3327,13 +3348,13 @@ function sndStopNodes(){for(const n of SND.nodes)try{n.stop()}catch(e){}SND.node
 function sndStop(){if(!SND)return;SND.loopK=-1;sndStopNodes()}
 async function sndMix(total){if(!(S.sounds||[]).some(e=>!e.mute))return null;const oc=new OfflineAudioContext(2,Math.max(1,Math.ceil(total*48000)),48000);await sndSchedule(oc,oc.destination,0,0,total);return oc.startRendering()}
 function renderSound(){if(S.step!==10)return;const sel=sndSel();
-  $('sfxGrid').innerHTML=Object.entries(SFX).map(([k,d])=>`<button class="mini" data-fx="${k}">${d.e} ${esc(d.n)}</button>`).join('');
-  $('musGrid').innerHTML=Object.entries(MUS).map(([k,d])=>`<button class="mini" data-mu="${k}">${d.e} ${esc(d.n)}</button>`).join('');
+  $('sfxGrid').innerHTML=Object.entries(SFX).map(([k,d])=>`<button class="mini tag" data-fx="${k}">${d.e} ${esc(d.n)}</button>`).join('');
+  $('musGrid').innerHTML=Object.entries(MUS).map(([k,d])=>`<button class="mini tag" data-mu="${k}">${d.e} ${esc(d.n)}</button>`).join('');
   $('sndDuck').checked=S.duck!==false;
   $('sndList').innerHTML=(S.sounds||[]).slice().sort((a,b)=>a.at-b.at).map(e=>`<div class="bgchip${e.id===SND.sel?' on':''}" data-id="${e.id}">${SNDK[e.kind].e} ${esc(e.name.slice(0,20))} · ${(e.at/S.fps).toFixed(1)}s<button class="x" data-x="${e.id}" aria-label="Remove">✕</button></div>`).join('')||'<span class="tiny">No sounds yet</span>';
   $('sndEdit').classList.toggle('hidden',!sel);if(!sel)return;
   $('sndEditT').textContent=`${SNDK[sel.kind].e} ${sel.name} · ${(sel.dur||0).toFixed(1)} s`;$('sndVol').value=Math.round((sel.vol??1)*100);$('sndLoop').classList.toggle('on',!!sel.loop);
-  $('sndTalkRow').innerHTML=sel.kind==='voice'?'<span class="tiny">Who is talking? Their mouth moves while this plays:</span>'+CH.list.map((c,i)=>`<button class="mini${sel.who===i?' on':''}" data-who="${i}">${esc(c.emo)} ${esc(c.name)}</button>`).join(''):''}
+  $('sndTalkRow').innerHTML=sel.kind==='voice'?'<span class="tiny">Who is talking? Their mouth moves while this plays:</span>'+CH.list.map((c,i)=>`<button class="mini tag${sel.who===i?' on':''}" data-who="${i}">${esc(c.emo)} ${esc(c.name)}</button>`).join(''):''}
 function sndChanged(){renderSound();renderKeys();autoSave(true)}
 async function sndAdd(o){if(!S.keys.length){toast('Make some frames first in 4 · Animate');return}const e={id:Date.now()%1e9+Math.floor(Math.random()*1e3),at:o.at??Math.max(0,S.fi),vol:1,...o};
   try{const b=await sndBuf(e);e.dur=b?b.duration:1}catch(err){toast('Hmm, I could not read that sound file');return}
@@ -3618,8 +3639,11 @@ function chEnsureRig(){try{if(S.mode==='kit'){if(K.joints&&(K.st.torso.items.len
 // thumbnails for the other rows, one per frame drawn
 function chThumbOther(t){const c=CH.list.find(c=>c!==chA()&&c.s.thumbQ&&c.s.thumbQ.length&&c.s.rig);if(!c)return false;
   withChar(c,()=>{const i=S.thumbQ.shift(),fr=S.keys[i];if(fr){ctx.setTransform(dpr,0,0,dpr,-S.cam*dpr,0);drawBG(i);drawScene(fr.pose,fr,t);fr.img=thumb();CH.thumbDirty=true}});return true}
-function chSpread(){const n=CH.list.length,sc=n<=1?1:n===2?.85:n===3?.72:.62,gap=LW*.66/n;
-  CH.list.forEach((c,i)=>{if(c.place.auto===false)return;c.place.s=sc;c.place.x=n<=1?0:Math.round((i-(n-1)/2)*gap)})}
+// V10: space characters by their real widths so they never stand on top of each other
+function chSpread(){const n=CH.list.length,base=n<=1?1:n===2?.85:n===3?.72:.62,a=chA();
+  const wOf=c=>{const st=c===a?S:c.s||{};return Math.max(CHARH*.3,st.mode==='kit'||!st.src?CHARH*.45:(st.w||CHARH*.45))};
+  const W=CH.list.map(wOf),sum=W.reduce((x,y)=>x+y,0),sc=n<=1?1:Math.min(base,LW*.96/(sum*1.25));let x=-sum*sc*1.25/2;
+  CH.list.forEach((c,i)=>{const w=W[i]*sc*1.25;if(c.place.auto!==false){c.place.s=sc;c.place.x=n<=1?0:Math.round(x+w/2)}x+=w})}
 function renderChars(){const bar=$('charBar'),show=S.step>=2&&(S.mode==='kit'||!!S.src);bar.classList.toggle('hidden',!show);
   bar.innerHTML=CH.list.map((c,i)=>`<button class="ctab${i===CH.cur?' on':''}" data-c="${i}" title="Work on ${esc(c.name)}"><span class="ce">${esc(c.emo)}</span>${esc(c.name)}${CH.list.length>1?`<span class="cx${CH.delI===i&&Date.now()-chDelArm<3000?' arm':''}" data-delc="${i}" role="button" title="Remove ${esc(c.name)}" aria-label="Remove ${esc(c.name)}">${CH.delI===i&&Date.now()-chDelArm<3000?'Remove?':'✕'}</span>`:''}</button>`).join('')+(CH.list.length<CHMAX?'<button class="ctab add" data-add="1" title="Add another character (up to 4)">➕</button>':'');
   const c=chA();$('chEmoNow').textContent=c.emo;if(document.activeElement!==$('chName'))$('chName').value=c.name;
@@ -3656,9 +3680,10 @@ function renderRows(el){const N=Math.max(1,chN());
   const scn=S.bgs.map((b,k)=>({...b,k})),cells=[];for(let g=0;g<N;g++){let k=0;scn.forEach(b=>{if(b.at<=g)k=b.k});const start=scn.some(b=>b.at===g);cells.push(`<div class="scell${start?'':' cont'}" data-g="${g}" style="background:${SCOL[k%SCOL.length]}">${start?'🖼️ Scene '+(k+1):''}</div>`)}
   const fi=Math.max(0,S.fi),rul=[];for(let g=0;g<N;g++){const sec=g%S.fps===0;rul.push(`<div class="scell rul${sec?' sec':''}${g===fi?' cur':''}" data-g="${g}">${sec?(g/S.fps)+'s':g%5===4?g+1:''}</div>`)}
   let h=`<div class="trow scn"><span class="tlab" title="Time">⏱️</span>${rul.join('')}</div><div class="trow scn"><span class="tlab" title="Scenes">🎬</span>${cells.join('')}</div>`;
-  if(S.vfx&&S.vfx.length){const vc=[];for(let g=0;g<N;g++){const es=S.vfx.filter(e=>g>=e.at&&g<e.at+e.len),st=es.find(e=>e.at===g);vc.push(`<div class="scell${st?'':' cont'}" data-g="${g}" style="background:${es.length?'#F15BB5':'transparent'}">${st?VFXDEF[st.type].e+' '+esc(VFXDEF[st.type].n):''}</div>`)}h+=`<div class="trow scn"><span class="tlab" title="Effects">✨</span>${vc.join('')}</div>`}
-  if(S.texts&&S.texts.length){const tc=[];for(let g=0;g<N;g++){const es=S.texts.filter(e=>g>=e.at&&g<e.at+txLen(e)),st=es.find(e=>e.at===g);tc.push(`<div class="scell${st?'':' cont'}" data-g="${g}" style="background:${es.length?'#FFD60A':'transparent'}" title="${st?esc(st.text):''}">${st?TXK[st.kind].e+' '+esc(st.text.slice(0,14)):''}</div>`)}h+=`<div class="trow scn"><span class="tlab" title="Text">🔤</span>${tc.join('')}</div>`}
-  if(S.sounds&&S.sounds.length){const sc=[];for(let g=0;g<N;g++){const es=S.sounds.filter(e=>g>=e.at&&g<e.at+sndFrames(e)),st=es.find(e=>e.at===g);sc.push(`<div class="scell${st?'':' cont'}" data-g="${g}" style="background:${es.length?(es.some(e=>e.kind==='voice')?'#00C49A':es.some(e=>e.kind==='music')?'#00BBF9':'#FF8C42'):'transparent'}">${st?SNDK[st.kind].e+' '+esc(st.name.slice(0,12)):''}</div>`)}h+=`<div class="trow scn"><span class="tlab" title="Sound">🔊</span>${sc.join('')}</div>`}
+  if(S.vfx&&S.vfx.length){const vc=[];for(let g=0;g<N;g++){const es=S.vfx.filter(e=>g>=e.at&&g<e.at+e.len),st=es.find(e=>e.at===g);vc.push(`<div class="scell${st?'':' cont'}" data-g="${g}" style="background:${es.length?'#F15BB5':'transparent'}">${st?VFXDEF[st.type].e+' '+esc(VFXDEF[st.type].n):''}</div>`)}h+=`<div class="trow scn thin"><span class="tlab" title="Effects">✨</span>${vc.join('')}</div>`}
+  if(S.shots&&S.shots.length){const sh=[];let cur=null;for(let g=0;g<N;g++){const st=S.shots.find(x=>x.at===g);if(st)cur=st;sh.push(`<div class="scell${st?'':' cont'}" data-g="${g}" style="background:${cur&&cur.shot!=='scene'?SCOL[(cur.on+1)%SCOL.length]:'transparent'}">${st?'✂️ '+(st.shot==='scene'?'scene':SHOTS[st.shot][1]):''}</div>`)}h+=`<div class="trow scn thin"><span class="tlab" title="Cuts">✂️</span>${sh.join('')}</div>`}
+  if(S.texts&&S.texts.length){const tc=[];for(let g=0;g<N;g++){const es=S.texts.filter(e=>g>=e.at&&g<e.at+txLen(e)),st=es.find(e=>e.at===g);tc.push(`<div class="scell${st?'':' cont'}" data-g="${g}" style="background:${es.length?'#FFD60A':'transparent'}" title="${st?esc(st.text):''}">${st?TXK[st.kind].e+' '+esc(st.text.slice(0,14)):''}</div>`)}h+=`<div class="trow scn thin"><span class="tlab" title="Text">🔤</span>${tc.join('')}</div>`}
+  if(S.sounds&&S.sounds.length){const sc=[];for(let g=0;g<N;g++){const es=S.sounds.filter(e=>g>=e.at&&g<e.at+sndFrames(e)),st=es.find(e=>e.at===g);sc.push(`<div class="scell${st?'':' cont'}" data-g="${g}" style="background:${es.length?(es.some(e=>e.kind==='voice')?'#00C49A':es.some(e=>e.kind==='music')?'#00BBF9':'#FF8C42'):'transparent'}">${st?SNDK[st.kind].e+' '+esc(st.name.slice(0,12)):''}</div>`)}h+=`<div class="trow scn thin"><span class="tlab" title="Sound">🔊</span>${sc.join('')}</div>`}
   CH.list.forEach((c,ci)=>{const ks=ci===CH.cur?S.keys:c.s.keys||[],on=ci===CH.cur;
     h+=`<div class="trow${on?' on':''}"><button class="tlab" data-c="${ci}" title="${esc(c.name)}">${esc(c.emo)}</button>${ks.length?ks.map((k,i)=>`<div class="frame${on&&i===S.fi?' cur':''}" data-c="${ci}" data-i="${i}">${k.img?`<img alt="" src="${k.img}">`:''}<span class="n">${i+1}</span></div>`).join(''):`<span class="empty">${esc(c.name)}: no frames yet</span>`}</div>`});
   el.innerHTML=h;const cur=el.querySelector('.trow.on .frame.cur');if(cur)el.scrollLeft=cur.offsetLeft-el.clientWidth/2+40}
@@ -3951,7 +3976,7 @@ function projState(){const a=chA();chSave(a);
   const one=c=>withChar(c,()=>{const pic=picRefs();return{name:c.name,emo:c.emo,place:c.place,z:c.z||0,step:c===a?S.step:c.step,uid:K.uid,kit:snapK(),pic,ids:[...projIds(),...(pic?[pic.src,pic.part].filter(Boolean):[])],keys:S.keys.map(({img,...r})=>r),pose:S.pose}});
   const chars=CH.list.map(one),A=chars[CH.cur],bgIds=S.bgs.map(b=>String(b.bg)).filter(k=>k[0]==='u'&&BGF[+k.slice(1)]).map(k=>+k.slice(1));
   const pfIds=(S.props||[]).map(p=>p.fid).filter(id=>PF[id]).concat((S.sounds||[]).map(e=>e.fid).filter(id=>id&&SNDF[id])),ids=[...new Set([...chars.flatMap(c=>c.ids),...bgIds,...pfIds])].filter(id=>FM(id));
-  return{v:3,app:'wigglebuddy',fmt:FMT.key,step:S.step,uid:K.uid,kit:A.kit,files:ids.map(id=>{const f=FM(id);return{id,name:f.name,sk:skOf(f),tv:f.tv?1:0,glb:f.glb?1:0,bg:f.isBg?1:0,pf:f.isProp?1:0,pic:PICF[id]?1:0,snd:SNDF[id]?1:0}}),keys:A.keys,pose:S.pose,fps:S.fps,smooth:!!S.smooth,bg:S.bgs[0].bg,bgs:S.bgs,vfx:S.vfx||[],props:S.props||[],texts:S.texts||[],sounds:S.sounds||[],duck:S.duck!==false,cur:CH.cur,chars:chars.map(({ids,...r})=>r)}}
+  return{v:3,app:'wigglebuddy',fmt:FMT.key,step:S.step,uid:K.uid,kit:A.kit,files:ids.map(id=>{const f=FM(id);return{id,name:f.name,sk:skOf(f),tv:f.tv?1:0,glb:f.glb?1:0,bg:f.isBg?1:0,pf:f.isProp?1:0,pic:PICF[id]?1:0,snd:SNDF[id]?1:0}}),keys:A.keys,pose:S.pose,fps:S.fps,smooth:!!S.smooth,bg:S.bgs[0].bg,bgs:S.bgs,vfx:S.vfx||[],props:S.props||[],texts:S.texts||[],shots:S.shots||[],sounds:S.sounds||[],duck:S.duck!==false,cur:CH.cur,chars:chars.map(({ids,...r})=>r)}}
 const fileBlob=f=>f.blob?Promise.resolve(f.blob):f.blobP?f.blobP:fetch(f.url).then(r=>r.blob()).then(b=>(f.blob=b));
 const PS={last:'',busy:false,have:new Set(),restoring:false,be:null,map:{},lastT:0};
 function setStat(t,ok){const e=$('saveStat');if(e){e.textContent=t;e.classList.toggle('ok',!!ok)}}
@@ -4003,7 +4028,7 @@ async function loadProject(p,getBlob){
     K.uid=Math.max(p.uid||0,...Object.keys(fm).map(Number),0);restoreK(p.kit);
     {const A0=p.chars&&p.chars[Math.min(p.cur||0,p.chars.length-1)];if(A0&&A0.pic)picApply(A0.pic,fm)}
     S.keys=(p.keys||[]).map(k=>({...k,img:''}));S.fi=S.keys.length?0:-1;S.thumbQ=S.keys.map((_,i)=>i);
-    if(p.pose)S.pose=clonePose(p.pose);if(p.fps){S.fps=p.fps;$('fps').value=p.fps;$('fpsVal').textContent=p.fps+' fps'}S.smooth=!!p.smooth;if(p.bg)S.bg=p.bg;S.bgs=p.bgs&&p.bgs.length?p.bgs.map(b=>({...b})):[{at:0,bg:S.bg,fit:'fill'}];S.vfx=(p.vfx||[]).map(e=>({...e}));S.props=(p.props||[]).map(e=>({...e}));S.texts=(p.texts||[]).map(e=>({...e}));S.sounds=(p.sounds||[]).map(e=>({...e}));S.duck=p.duck!==false;chLoadAll(p,fm);
+    if(p.pose)S.pose=clonePose(p.pose);if(p.fps){S.fps=p.fps;$('fps').value=p.fps;$('fpsVal').textContent=p.fps+' fps'}S.smooth=!!p.smooth;if(p.bg)S.bg=p.bg;S.bgs=p.bgs&&p.bgs.length?p.bgs.map(b=>({...b})):[{at:0,bg:S.bg,fit:'fill'}];S.vfx=(p.vfx||[]).map(e=>({...e}));S.props=(p.props||[]).map(e=>({...e}));S.texts=(p.texts||[]).map(e=>({...e}));S.shots=(p.shots||[]).map(e=>({...e}));S.sounds=(p.sounds||[]).map(e=>({...e}));S.duck=p.duck!==false;chLoadAll(p,fm);
     K.hist=[];K.redo=[];goStep(Math.min(4,Math.max(2,p.step||2)));if(S.step===4&&S.keys.length)selectFrame(0);syncHist();renderChars();renderBgScenes();
   }finally{PS.restoring=false}PS.last=JSON.stringify(projState())}
 async function restoreSaved(){const be=await backend();
