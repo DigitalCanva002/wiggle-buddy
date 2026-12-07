@@ -337,7 +337,7 @@ body.mob main:not(.port) ~ #sideTab{bottom:calc(var(--railH) + 10px)}
 </head>
 <body>
 <header>
-  <div class="logo">Wiggle<b>Buddy</b> <span class="vtag" title="Version 8 · 28 Nov 2026">v8</span></div>
+  <div class="logo">Wiggle<b>Buddy</b> <span class="vtag" title="Version 10 · 7 Dec 2026">v10</span></div>
   <div class="fmt" role="group" aria-label="Screen format">
     <button class="fbtn on" data-fmt="land" title="YouTube video, saves 1920×1080"><span class="fic land"></span>YouTube 16:9</button>
     <button class="fbtn" data-fmt="port" title="YouTube Shorts, saves 1080×1920"><span class="fic port"></span>Shorts 9:16</button>
@@ -605,7 +605,11 @@ body.mob main:not(.port) ~ #sideTab{bottom:calc(var(--railH) + 10px)}
         <h2>🎬 Scene builder</h2>
         <p class="tiny" style="margin:0 0 8px">Tap actions in the order of your story. Each one writes its frames (body, face and hands) at the end of the strip, starting where the last one stopped. Then edit any frame by hand.</p>
         <div class="row" style="align-items:center;margin-bottom:8px"><label class="nmrow">Start at <select class="nm" id="startSpot"><option value="-0.22" selected>left</option><option value="0">centre</option><option value="0.22">right</option></select></label><label class="nmrow">Steps <input class="nm" id="walkSteps" type="number" min="1" max="12" value="5" style="width:56px"></label></div>
-        <div class="row" id="actions"></div>
+        <div class="sec">Moves</div><div class="row" id="actions"></div>
+        <div class="sec">Gestures <small style="font-weight:700;opacity:.6">(go into the pose, hold, come back)</small></div>
+        <div class="row" style="align-items:center;margin-bottom:6px"><label class="nmrow">Hold for <select class="nm" id="gestLen"><option value="1.4">1.4 s</option><option value="2.2" selected>2.2 s</option><option value="3.2">3.2 s</option><option value="4.5">4.5 s</option></select></label></div>
+        <div class="row" id="gestures"></div>
+        <label class="chk" style="margin-top:8px"><input type="checkbox" id="aliveChk" checked> 🌬️ Alive: characters breathe and sway a little while the film plays (background stays still)</label>
         <div class="row" style="margin-top:8px"><button class="mini wide" id="undoActBtn">↩️ Undo last action</button></div>
         <div class="sec">Your scene</div><div id="sceneList" class="scnlist"></div>
       </div>
@@ -1380,7 +1384,11 @@ function curvePose(p0,p1,p2,p3,u){const g=(p,k,d=0)=>p[k]??d,A=p=>p.ank||[0,0],f
     ank:[0,1,2,3].map(j=>hermA(A(p0)[j]||0,A(p1)[j]||0,A(p2)[j]||0,A(p3)[j]||0,u)),yaw:herm(g(p0,'yaw'),g(p1,'yaw'),g(p2,'yaw'),g(p3,'yaw'),u),turn:hermA(g(p0,'turn'),g(p1,'turn'),g(p2,'turn'),g(p3,'turn'),u),pt:(()=>{const o={};for(const k of PTK){const f=q=>(q.pt||{})[k]||0;o[k]=herm(f(p0),f(p1),f(p2),f(p3),u)}return o})()}}
 let lastF=null;
 function mirJ(jp,P){const fl=P.flip??1;if(fl>=0)return jp;const hx=jp.hip[0],o={};for(const k in jp)o[k]=[hx-(jp[k][0]-hx),jp[k][1]];return o}
-function drawScene(P,fr,t,alpha){const pd=propDyn();try{return drawScene0(P,fr,t,alpha)}finally{propUndo(pd)}}
+function drawScene(P,fr,t,alpha){const pd=propDyn();try{return drawScene0(aliveP(P,t),fr,t,alpha)}finally{propUndo(pd)}}
+// V10 "alive": while the film plays (and in Lights/Camera/… previews) characters breathe and sway a little; the background stays still
+function aliveOn(){return S.alive!==false&&S.rig&&(S.play==='frames'||S.movieRec||S.step>=5)&&!S.snapClean}
+function aliveP(P,t){if(!P||!aliveOn()||!P.off)return P;const R=S.rig;if(R._seed==null)R._seed=Math.random()*6.28;const s=R._seed,A=S.aliveAmt??1,br=Math.sin(2*PI*t/3.3+s),sw=Math.sin(2*PI*t/4.7+s*1.7),q={...P,off:P.off.slice()};
+  q.off[BI.spine]+=.016*br*A;q.off[BI.head]+=(.035*sw-.012*br)*A;q.off[BI.uarmL]+=.03*br*A;q.off[BI.uarmR]-=.03*br*A;q.off[BI.larmL]+=.02*sw*A;q.off[BI.larmR]-=.02*sw*A;q.ry=(P.ry||0)-1.4*Math.max(0,br)*A;return q}
 function drawScene0(P,fr,t,alpha){const f=fk(P),M=boneMats(f);S.renderFr=fr||null;S.dp=P;ctx.save();if(alpha)ctx.globalAlpha=alpha;
   const fl=P.flip??1;if(fl!==1){const hx=f.jp.hip[0];ctx.translate(hx,0);ctx.scale(Math.sign(fl||1)*Math.max(.04,Math.abs(fl)),1);ctx.translate(-hx,0)}
   if(S.rig.kit)drawKitTurn(P,M,t);else{S._P=P;for(const pc of S.rig.pieces)skinPiece(pc,M);for(const pc of S.rig.pieces)drawPiece(pc);drawFaceParts(M,t);drawFace(f,t);drawBoneProps(M);drawEndHandles()}
@@ -1501,7 +1509,7 @@ function goStep(n){
   const lab={2:kit?'2 · Parts 🧩':'2 · Dots 🦴',3:kit?'3 · Skeleton 🦴':'3 · Cut ✂️',4:'4 · Animate 🎬',5:'5 · Lights 💡',6:'6 · Camera 🎥',7:'7 · VFX ✨',8:'8 · Props 🎒'};
   document.querySelectorAll('.pill').forEach(p=>{const k=+p.dataset.step;if(lab[k])p.innerHTML=pillHTML(lab[k]);p.classList.toggle('on',k===n);p.disabled=k>1&&!S.src&&!kit||k>4&&!kit&&!(S.rig||S.keys.length);p.classList.toggle('hidden',false)});
   if(n===4)renderKeys();
-  if(kit){renderTree();updateSel();renderAnat();if(n===4){renderKitPlay();renderPickers();renderScenes();renderTV();renderHV();renderM3()}}$('sceneCard').classList.toggle('hidden',!(kit&&n===4));
+  if(kit){renderTree();updateSel();renderAnat();if(n===4){renderKitPlay();renderPickers();renderScenes();renderTV();renderHV();renderM3()}}$('sceneCard').classList.toggle('hidden',n!==4);if(n===4)renderScenes();
   {const kit2=S.mode==='kit';document.body.classList.toggle('hasdock',n>=4);if(window.stepDock)stepDock(n);if(kit2&&n!==S._lastStep){if(n>=4)setLib(false);else if(n===2||n===3)setLib(true)}S._lastStep=n;if(n>=4)renderKeys();syncRail();}
   if(CH){renderChars();if(n===4)renderBgScenes();if(n>=5)renderFX();if(n===7)renderVFX();if(n===8)renderProps()}syncUI();
 }
@@ -2377,11 +2385,11 @@ function specPose(sp,rx,flip){
   for(const b of ['uarmL','larmL','uarmR','larmR','ulegL','llegL','ulegR','llegR'])if(sp[b]!=null)set(b,dnA(sp[b]));
   P.rx=rx;const f=fk(P),ground=Math.max(S.joints.footL[1],S.joints.footR[1]);
   P.ry=ground-Math.max(f.jp.footL[1],f.jp.footR[1])-(sp.lift||0);
-  P.ank=['L','R'].map(sd=>{const k=BI['lleg'+sd];return normA((sp['foot'+sd]||0)-(f.wa[k]-R.bones[k].wr))});
+  P.ank=['L','R'].map(sd=>{const k=BI['lleg'+sd];return normA((sp['foot'+sd]||0)-(f.wa[k]-R.bones[k].wr))});P.ank.push(sp.handL||0,sp.handR||0);
   return P;
 }
-function swFor(face){const sw=Object.fromEntries(KSLOTS.map(x=>[x.k,K.st[x.k].act]));if(!face)return sw;
-  const pick=(keys,names)=>{for(const k of keys){const o=K.st[k];if(!o.items.length)continue;if(names[0]==='HIDE'){sw[k]=-1;continue}const i=findVar(o,names);if(i>=0)sw[k]=i}};
+function swFor(face){const sw=Object.fromEntries(KSLOTS.map(x=>[x.k,(K.st[x.k]||{}).act]));if(!face)return sw;
+  const pick=(keys,names)=>{for(const k of keys){const o=K.st[k];if(!o||!o.items.length)continue;if(names[0]==='HIDE'){sw[k]=-1;continue}const i=findVar(o,names);if(i>=0)sw[k]=i}};
   if(face.eyes)pick(['eyeL','eyeR'],face.eyes);if(face.brows)pick(['browL','browR'],face.brows);if(face.mouth)pick(['mouth'],face.mouth);if(face.hands)pick(['handL','handR'],face.hands);return sw}
 // one walking or running leg: w = phase; forward = toward the way the character faces
 function legCycle(w,A,flex0,flexA,toe,push){const s=Math.sin(w),c=Math.cos(w),th=A*s,fl=flex0+flexA*Math.max(0,c)**2;
@@ -2418,27 +2426,53 @@ const ACTIONS={
     sp=mixS(sp,{ulegR:1.6,llegR:-.65,spine:-.2},ch2);sp=mixS(sp,{ulegR:2.0,llegR:2.06,spine:-.56,head:-.16,footR:-.3},ex2);
     return{sp,rx:st.rx+dir*18*(ex1+ex2*.5),face:ex1>.4||ex2>.4?F.kiai:F.fight}}}
 };
+
+// V10 gestures (one tap): into the pose, hold it, back to standing. L/R = the side you see on the screen
+const GPOSE={
+  point:{e:'☝️',n:'Point up',sp:{uarmR:1.2,larmR:2.95,head:.06},face:F.happy,pf:'happy',hands:['point'],talk:1},
+  shrug:{e:'🤷',n:'Shrug',sp:{uarmL:-.55,larmL:-1.8,uarmR:.55,larmR:1.8,head:.15,handL:-.4,handR:.4},face:F.normal,pf:'none',hands:['relaxed']},
+  cross:{e:'🙅',n:'Arms crossed',sp:{uarmL:-.32,larmL:1.45,uarmR:.32,larmR:-1.45,head:-.05},face:F.fight,pf:'grr',hands:['fist']},
+  panic:{e:'😫',n:'Hands on head',sp:{uarmL:-2.35,larmL:2.25,uarmR:2.35,larmR:-2.25},face:F.scared,pf:'wow',hands:['relaxed'],shake:1},
+  think:{e:'🤔',n:'Think',sp:{uarmR:.42,larmR:-2.55,head:.12,uarmL:-.15,larmL:1.2},face:F.look,pf:'none',hands:['relaxed']},
+  facepalm:{e:'🤦',n:'Facepalm',sp:{uarmR:.25,larmR:-2.85,head:.24,spine:.06},face:F.blink,pf:'sleepy',hands:['relaxed']},
+  explain:{e:'🙌',n:'Talk with hands',sp:{uarmL:-.42,larmL:-1.3,uarmR:.42,larmR:1.3},face:F.happy,pf:'happy',hands:['relaxed'],wave:1,talk:1},
+  talk:{e:'🗣️',n:'Just talk',sp:{head:.04},face:F.look,pf:'none',hands:['relaxed'],talk:1,nod:.03},
+  nod:{e:'🙂',n:'Nod yes',sp:{},face:F.happy,pf:'happy',hands:['relaxed'],nod:.13},
+  no:{e:'😑',n:'Shake no',sp:{},face:F.normal,pf:'grr',hands:['relaxed'],no:.16},
+  angry:{e:'😠',n:'Angry fists',sp:{uarmL:-.5,larmL:-.9,uarmR:.5,larmR:.9,spine:-.05},face:F.fight,pf:'grr',hands:['fist'],shake:.4},
+  thumbs:{e:'👍',n:'Thumbs up',sp:{uarmR:.55,larmR:2.2,head:.05},face:F.happy,pf:'happy',hands:['thumbs']}};
+for(const [k,g] of Object.entries(GPOSE))ACTIONS['g_'+k]={e:g.e,n:g.n,gest:1,dur:()=>+($('gestLen')&&$('gestLen').value||2.2),fn:(u)=>{
+  const r=seg(u,0,.14)*(1-seg(u,.86,1)),hold=u>.14&&u<.86,sp=mixS(STAND,g.sp,r);
+  if(g.wave&&hold){sp.larmL=(sp.larmL||0)-.28*Math.sin(u*2*PI*3);sp.larmR=(sp.larmR||0)+.28*Math.sin(u*2*PI*3+1)}
+  if(g.nod)sp.head=(sp.head||0)+g.nod*Math.sin(u*2*PI*4)*r;if(g.no)sp.head=(sp.head||0)+g.no*Math.sin(u*2*PI*5)*r;
+  if(g.shake&&hold){sp.spine=(sp.spine||0)+.02*g.shake*Math.sin(u*90)}
+  const face=r>.5?{...g.face,hands:g.hands}:F.normal;return{sp,face,pf:r>.5?g.pf:'none',talk:g.talk&&hold}}};
 function blendIn(prev,out,m){if(m<1)return;const a=out[0].pose,dOff=a.off.map((v,i)=>normA(prev.off[i]-v)),dx=(prev.rx||0)-(a.rx||0),dy=(prev.ry||0)-(a.ry||0),dr=normA((prev.rot||0)-(a.rot||0)),pa=prev.ank||[0,0],aa=a.ank||[0,0],dk=[0,1,2,3].map(j=>(pa[j]||0)-(aa[j]||0)),dyw=(prev.yaw||0)-(a.yaw||0);
   const sameSide=(prev.flip??1)*(a.flip??1)>0&&(prev.prof||0)===(a.prof||0);
   for(let j=0;j<Math.min(m+1,out.length);j++){const t=j/(m+1),w=1-t*t*(3-2*t),p=out[j].pose;
     if(sameSide)p.off=p.off.map((v,i)=>v+dOff[i]*w);p.rx=(p.rx||0)+dx*w;p.ry=(p.ry||0)+dy*w;p.rot=(p.rot||0)+dr*w;p.ank=[0,1,2,3].map(j=>((p.ank||[])[j]||0)+dk[j]*w);p.yaw=(p.yaw||0)+dyw*w}}
 function lastState(){const fr=S.keys[S.keys.length-1],p=fr?fr.pose:S.pose;return{rx:p.rx||0,flip:p.flip??1}}
+// picture puppets show feelings with their own face (Happy, Wow…) instead of swapping face pictures
+function picFace(r){if(r.pf)return r.pf;const f=r.face;return f===F.happy||f===F.jump?'happy':f===F.scared||f===F.fear||f===F.run?'wow':f===F.fight||f===F.kiai?'grr':f===F.blink?'sleepy':'none'}
 function runAction(name){
-  if(S.mode!=='kit'||!S.rig||!S.rig.kit){toast('Scene builder works with a parts-kit character');return}
+  if(!S.rig){toast('Go to 🎬 Animate first so your buddy is ready to move');return}
   const A=ACTIONS[name],o={steps:Math.max(1,Math.min(12,+$('walkSteps').value||5)),target:S.keys.length?S.keys[0].pose.rx:S.startRx};
   if(!S.keys.length){S.startRx=+$('startSpot').value*LW;o.target=S.startRx}
   const st=S.keys.length?lastState():{rx:S.startRx,flip:1};
   if(name==='run'&&Math.abs(o.target-st.rx)<20){toast('Already at the start point 🙂');return}
   if(S.fps<24){S.fps=24;$('fps').value=24;$('fpsVal').textContent='24 fps'}S.smooth=true;
   const d=A.dur(st,o),n=Math.max(2,Math.round(d*S.fps)),out=[];
-  for(let i=0;i<n;i++){const r=A.fn(i/n,st,o);out.push({pose:specPose(r.sp,r.rx??st.rx,r.flip??st.flip),sw:swFor(r.face),face:'none',chatter:false,img:'',vis:null})}
+  for(let i=0;i<n;i++){const r=A.fn(i/n,st,o);out.push({pose:specPose(r.sp,r.rx??st.rx,r.flip??st.flip),sw:S.mode==="kit"?swFor(r.face):null,face:S.mode==='kit'?'none':picFace(r),chatter:!!r.talk,img:'',vis:null})}
   if(S.keys.length&&out.length>2)blendIn(S.keys[S.keys.length-1].pose,out,Math.min(Math.round(out.length/3),Math.round(.28*S.fps)));
   stopPlay();const at=S.keys.length;S.keys.push(...out);for(let i=0;i<out.length;i++)S.thumbQ.push(at+i);(S.actLog=S.actLog||[]).push({n:out.length,name});
   S.fi=S.keys.length-1;selectFrame(S.fi);renderScenes();toast(`${A.e} ${A.n}: ${out.length} frames added`);
 }
 function renderScenes(){const L=S.actLog||[];$('sceneList').innerHTML=L.length?L.map((a,i)=>`<span class="scn">${i+1}. ${ACTIONS[a.name].e} ${ACTIONS[a.name].n}</span>`).join(''):'<span class="empty">Tap actions in order to build your scene.</span>'}
-$('actions').innerHTML=Object.entries(ACTIONS).map(([k,a])=>`<button class="btn" data-act="${k}"><span class="e">${a.e}</span>${a.n}</button>`).join('');
+$('actions').innerHTML=Object.entries(ACTIONS).filter(([k,a])=>!a.gest).map(([k,a])=>`<button class="btn" data-act="${k}"><span class="e">${a.e}</span>${a.n}</button>`).join('');
+$('gestures').innerHTML=Object.entries(ACTIONS).filter(([k,a])=>a.gest).map(([k,a])=>`<button class="btn" data-act="${k}"><span class="e">${a.e}</span>${a.n}</button>`).join('');
+$('gestures').onclick=e=>{const b=e.target.closest('[data-act]');if(b)runAction(b.dataset.act)};
 $('actions').onclick=e=>{const b=e.target.closest('[data-act]');if(b)runAction(b.dataset.act)};
+$('aliveChk').onchange=e=>{S.alive=e.target.checked;toast(S.alive?'🌬️ Characters breathe and sway while playing':'Characters hold perfectly still')};
 $('undoActBtn').onclick=()=>{const L=S.actLog||[];if(!L.length){toast('Nothing to undo');return}const a=L.pop();S.keys.splice(S.keys.length-a.n,a.n);S.fi=S.keys.length-1;if(S.fi>=0)selectFrame(S.fi);else{S.pose=newPose();renderKeys()}renderScenes();toast('↩️ Removed: '+ACTIONS[a.name].n)};
 // clean stray specks from uploaded pictures
 function cleanSpecks(img){try{const w=img.width,h=img.height,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.drawImage(img,0,0);const id=g.getImageData(0,0,w,h),d=id.data,N=w*h,lab=new Int32Array(N).fill(-1),sz=[],st=new Int32Array(N);
@@ -2503,7 +2537,7 @@ function sampleBuddy(){
 
 applyDims(FMT);goStep(1);
 requestAnimationFrame(render);
-window.WB={dbg:{grpOf:k=>grpOf(k),handleAt:m=>handleAt(m),gHandleAt:m=>gHandleAt(m),slotHit:m=>slotHit(m)},setFormat,get LW(){return LW},S,K,fk,wear,zoneAt,runAction,frameAt,unfreeze:()=>{S.frozen=false;stopPlay()},get MOTIONS(){return MOTIONS},buildKitZip,ingest,goStep,headCut:()=>headCut(),aiJoints,aiSkeleton,finishCut:d=>finishCut(d),loadQD:()=>loadQD(),cutOpen:f=>cutOpen(f),cutUndo:()=>cutUndo(),cutRedo:()=>cutRedo(),PK,useImage:im=>useImage(im)};
+window.WB={dbg:{grpOf:k=>grpOf(k),handleAt:m=>handleAt(m),gHandleAt:m=>gHandleAt(m),slotHit:m=>slotHit(m)},setFormat,get LW(){return LW},S,K,fk,wear,zoneAt,runAction,frameAt,unfreeze:()=>{S.frozen=false;stopPlay()},get MOTIONS(){return MOTIONS},buildKitZip,ingest,goStep,headCut:()=>headCut(),aiJoints,aiSkeleton,finishCut:d=>finishCut(d),chAdd:k=>chAdd(k),chSwitch:i=>chSwitch(i),CH:()=>CH,loadQD:()=>loadQD(),cutOpen:f=>cutOpen(f),cutUndo:()=>cutUndo(),cutRedo:()=>cutRedo(),PK,useImage:im=>useImage(im)};
 
 /* ---- 360° turn: the whole body turns around its middle, the head turns like a ball ---- */
 const TDEPTH={nose:1.25,mouth:1.08,eyeL:1.07,eyeR:1.07,browL:1.08,browR:1.08,glasses:1.12,hair:1.0,head:1};
@@ -2836,7 +2870,7 @@ function stormFlash(t){const f=((t*.23)%1+1)%1;return f<.02||(f>.035&&f<.05)}
 function chPoseNow(c,t){if(c===chA())return{P:currentPose(t),fr:null};let P,fr=null;if(S.play==='frames'&&S.keys.length)P=currentPose(t);else if(S.keys.length){fr=S.keys[Math.min(Math.max(CH.fiA,0),S.keys.length-1)];P=fr.pose}else P=S.pose||newPose();return{P,fr}}
 function camNote(c,P){try{const f=fk(P),p=c.place||{x:0,s:1},X=x=>LW/2+p.x+(x-LW/2)*p.s,Y=y=>GROUND+(y-GROUND)*p.s,hd=f.jp.head||f.jp.neck||[f.jp.hip[0],f.jp.hip[1]-CHARH*.5];
   c.camI={x:X(f.jp.hip[0]),head:Y(hd[1]-(f.jp.hip[1]-hd[1])*.25),hip:Y(f.jp.hip[1]),g:Y(S.groundY||GROUND),s:p.s}}catch(e){}}
-function camInfoAll(t){for(const c of CH.list){if(c===chA()){if(S.rig)camNote(c,currentPose(t))}else withChar(c,()=>{if(S.rig&&S.rig.kit){const {P}=chPoseNow(c,t);camNote(c,P)}})}}
+function camInfoAll(t){for(const c of CH.list){if(c===chA()){if(S.rig)camNote(c,currentPose(t))}else withChar(c,()=>{if(!S.rig)chEnsureRig();if(S.rig){const {P}=chPoseNow(c,t);camNote(c,P)}})}}
 function camApply(t){if(!camOn())return;const b=bgAt(CH.gi||0),shk=vfxShake(),cm=b.cam||{shot:'wide',on:-1,move:'none',tilt:0};if(!shk&&(cm.shot==='wide'||!cm.shot)&&(!cm.move||cm.move==='none')&&!cm.tilt)return;
   camInfoAll(t);const sel=cm.on>=0&&CH.list[cm.on]?[CH.list[cm.on]]:CH.list.filter(c=>c.camI);let z=(SHOTS[cm.shot]||SHOTS.wide)[2],fx=LW/2,fy=LH/2;
   if(sel.length&&cm.shot&&cm.shot!=='wide'){const I=sel.map(c=>c.camI).filter(Boolean);if(I.length){const ax=I.reduce((a,i)=>a+i.x,0)/I.length,hd=Math.min(...I.map(i=>i.head)),hp=I.reduce((a,i)=>a+i.hip,0)/I.length,gd=Math.max(...I.map(i=>i.g));
@@ -3347,7 +3381,9 @@ function finfoUpd(){const e=$('finfo');if(!e)return;const N=Math.max(chN(),S.key
    Each character keeps its own kit (K, KSLOTS, KS) and its own frames/pose (fields in CHF). The one being edited
    lives in the usual globals; the others are swapped in just to draw them. */
 const CHE=['🧒','👧','🧔','🐶','🐱','🤖','👵','🦸'],CHMAX=4;
-const CHF=['pose','keys','fi','face','chatter','joints','rig','hair','keyIdx','thumbQ','thumbFor','sideR','sideL','groundY','src','mode'];
+const CHF=['pose','keys','fi','face','chatter','joints','rig','hair','keyIdx','thumbQ','thumbFor','sideR','sideL','groundY','src','mode',
+  // V10: a character made from one picture keeps its own picture, dots and cut
+  'srcOrig','w','h','ox','oy','alpha','srcData','part','partFor','jver','layers','ovl','counts','ctr','cur','undo','redo','skin','cover','headAl','turn','actLog','startRx','pop'];
 const KBASE_SLOTS=KSLOTS.slice(0,KBASE).map(x=>({...x}));
 var CH={list:[],cur:0,seq:1,other:false,N:0,gi:0,fiA:-1,thumbDirty:false};
 function chNew(name,emo){return{name,emo,K:null,KSLOTS:null,KS:null,s:{},place:{x:0,s:1,auto:true},z:0,step:2}}
@@ -3364,19 +3400,21 @@ function chN(){return Math.max(0,...CH.list.map(c=>(c===chA()?S.keys:c.s.keys||[
 function chTick(t){CH.N=chN();CH.fiA=S.fi;CH.gt=S.play==='frames'&&CH.N?(Math.max(0,(t-S.t0)*S.fps))%CH.N:Math.max(0,S.fi);CH.gi=S.play==='frames'&&CH.N?Math.floor(Math.max(0,(t-S.t0)*S.fps))%CH.N:Math.max(0,S.fi)}
 function chPlace(c){const p=c.place||{x:0,s:1};ctx.translate(LW/2+p.x,GROUND);ctx.scale(p.s,p.s);ctx.translate(-LW/2,-GROUND)}
 // draw the other characters that stand behind (side<0) or in front of (side>0) the one being edited
-function chDrawOthers(t,side){if(CH.list.length<2||S.mode!=='kit')return;const a=chA(),za=a.z||0,ia=CH.cur;
+function chDrawOthers(t,side){if(CH.list.length<2)return;const a=chA(),za=a.z||0,ia=CH.cur;
   const ord=CH.list.map((c,i)=>i).filter(i=>i!==ia).sort((i,j)=>(CH.list[i].z||0)-(CH.list[j].z||0)||i-j);
   for(const i of ord){const c=CH.list[i],behind=(c.z||0)<za||((c.z||0)===za&&i<ia);if(behind!==(side<0))continue;chDrawOne(c,t)}}
-function chDrawOne(c,t){withChar(c,()=>{if(!S.rig&&K.joints&&(K.st.torso.items.length||K.st.head.items.length)){try{buildKitRig()}catch(e){return}}if(!S.rig||!S.rig.kit)return;
+function chDrawOne(c,t){withChar(c,()=>{if(!S.rig)chEnsureRig();if(!S.rig)return;
   let P,fr=null;if(S.play==='frames'&&S.keys.length)P=currentPose(t);else if(S.keys.length){fr=S.keys[Math.min(Math.max(CH.fiA,0),S.keys.length-1)];P=fr.pose}else P=S.pose||newPose();
-  ctx.save();chPlace(c);const f=fk(P);camNote(c,P);if(!CH.noEll){ctx.fillStyle='rgba(43,35,64,.15)';ctx.beginPath();ctx.ellipse(f.jp.hip[0],(S.groundY||GROUND)+6,260*.33,12,0,0,2*PI);ctx.fill()}
+  ctx.save();chPlace(c);const f=fk(P);camNote(c,P);if(!CH.noEll){ctx.fillStyle='rgba(43,35,64,.15)';ctx.beginPath();ctx.ellipse(f.jp.hip[0],(S.groundY||GROUND)+6,(S.rig.kit?260:S.w)*.33,12,0,0,2*PI);ctx.fill()}
   try{drawScene(P,fr,t)}finally{ctx.restore()}})}
+// get a character ready to move (parts kit or one picture)
+function chEnsureRig(){try{if(S.mode==='kit'){if(K.joints&&(K.st.torso.items.length||K.st.head.items.length))buildKitRig()}else if(S.src&&S.joints){if(!S.part||S.partFor!==S.jver)autoCut();buildRig()}}catch(e){console.warn('rig',e)}}
 // thumbnails for the other rows, one per frame drawn
 function chThumbOther(t){const c=CH.list.find(c=>c!==chA()&&c.s.thumbQ&&c.s.thumbQ.length&&c.s.rig);if(!c)return false;
   withChar(c,()=>{const i=S.thumbQ.shift(),fr=S.keys[i];if(fr){ctx.setTransform(dpr,0,0,dpr,-S.cam*dpr,0);drawBG(i);drawScene(fr.pose,fr,t);fr.img=thumb();CH.thumbDirty=true}});return true}
 function chSpread(){const n=CH.list.length,sc=n<=1?1:n===2?.85:n===3?.72:.62,gap=LW*.66/n;
   CH.list.forEach((c,i)=>{if(c.place.auto===false)return;c.place.s=sc;c.place.x=n<=1?0:Math.round((i-(n-1)/2)*gap)})}
-function renderChars(){const bar=$('charBar'),show=S.mode==='kit'&&S.step>=2;bar.classList.toggle('hidden',!show);
+function renderChars(){const bar=$('charBar'),show=S.step>=2&&(S.mode==='kit'||!!S.src);bar.classList.toggle('hidden',!show);
   bar.innerHTML=CH.list.map((c,i)=>`<button class="ctab${i===CH.cur?' on':''}" data-c="${i}" title="Work on ${esc(c.name)}"><span class="ce">${esc(c.emo)}</span>${esc(c.name)}${CH.list.length>1?`<span class="cx${CH.delI===i&&Date.now()-chDelArm<3000?' arm':''}" data-delc="${i}" role="button" title="Remove ${esc(c.name)}" aria-label="Remove ${esc(c.name)}">${CH.delI===i&&Date.now()-chDelArm<3000?'Remove?':'✕'}</span>`:''}</button>`).join('')+(CH.list.length<CHMAX?'<button class="ctab add" data-add="1" title="Add another character (up to 4)">➕</button>':'');
   const c=chA();$('chEmoNow').textContent=c.emo;if(document.activeElement!==$('chName'))$('chName').value=c.name;
   $('chEmos').innerHTML=CHE.map(e=>`<button class="mini${e===c.emo?' on':''}" data-e="${e}" style="font-size:20px">${e}</button>`).join('');
@@ -3385,16 +3423,21 @@ function renderChars(){const bar=$('charBar'),show=S.mode==='kit'&&S.step>=2;bar
 function chUI(){try{renderTree();updateSel();renderAnat();if(S.step===3)renderRig();renderTV();renderHV();renderM3()}catch(e){}syncHist();renderChars();renderKeys();syncUI()}
 function chSwitch(i,frame){if(i===CH.cur||!CH.list[i])return;stopPlay();const fiNow=frame!=null?frame:S.fi;chSave(chA());CH.cur=i;const c=chA();chLoad(c);
   goStep(Math.max(2,Math.min(8,c.step||2)));if(S.step>=4&&S.keys.length)selectFrame(Math.min(Math.max(fiNow,0),S.keys.length-1));chUI();toast(`${c.emo} Now working on ${c.name}`)}
-function chAdd(){if(CH.list.length>=CHMAX){toast('Up to 4 characters in one scene');return}if(S.mode!=='kit'){toast('Build your first character from parts first');return}stopPlay();
+function chAdd(kind){if(CH.list.length>=CHMAX){toast('Up to 4 characters in one scene');return}if(!kind){chAddMenu();return}stopPlay();
   chSave(chA());const c=chNew('Buddy '+(CH.list.length+1),CHE.find(e=>!CH.list.some(x=>x.emo===e))||'🙂');chFresh(c,(CH.seq++)*1000000);
-  const z=Math.max(...CH.list.map(x=>x.z||0));c.z=z+1;CH.list.push(c);CH.cur=CH.list.length-1;chLoad(c);chSpread();startKit();chUI();
-  toast(`${c.emo} ${c.name} added! Put this character's pictures in the 🗂️ Puppet folders`)}
+  const z=Math.max(...CH.list.map(x=>x.z||0));c.z=z+1;CH.list.push(c);CH.cur=CH.list.length-1;chLoad(c);chSpread();
+  if(kind==='pic'){S.mode='draw';S.src=null;S.step=1;CH.pendingPic=c;goStep(1);chUI();$('file').click();toast(`${c.emo} ${c.name} added: pick a picture of this character`);return}
+  startKit();chUI();toast(`${c.emo} ${c.name} added! Put this character's pictures in the 🗂️ Puppet folders`)}
+function chAddMenu(){let m=$('chAddMenu');if(!m){m=document.createElement('div');m.id='chAddMenu';m.className='card';m.style.cssText='position:fixed;z-index:90;padding:10px;display:flex;flex-direction:column;gap:8px;min-width:230px';
+    m.innerHTML='<b>New character from…</b><button class="btn" data-k="pic"><span class="e">🖼️</span>One picture (AI cuts it)</button><button class="btn" data-k="kit"><span class="e">🧩</span>Separate part pictures</button><button class="mini" data-k="">Cancel</button>';
+    document.body.appendChild(m);m.onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;m.remove();if(b.dataset.k)chAdd(b.dataset.k)}}
+  const a=document.querySelector('#charBar .ctab.add')||$('chAdd2'),R=a.getBoundingClientRect();m.style.left=Math.max(8,Math.min(innerWidth-250,R.left))+'px';m.style.top=(R.bottom+6)+'px'}
 let chDelArm=0;function chDel(i){if(i==null)i=CH.cur;if(CH.list.length<2||!CH.list[i])return;
   if(CH.delI!==i||Date.now()-chDelArm>3000){CH.delI=i;chDelArm=Date.now();renderChars();toast('Tap ✕ again to remove '+CH.list[i].name);setTimeout(renderChars,3100);return}
   stopPlay();CH.delI=null;chSave(chA());const gone=CH.list[i],keep=chA();CH.list.splice(i,1);S.vfx=(S.vfx||[]).filter(e=>e.on!==i).map(e=>e.on>i?{...e,on:e.on-1}:e);CH.cur=Math.max(0,CH.list.indexOf(keep));if(gone===keep)CH.cur=Math.min(i,CH.list.length-1);
   chLoad(chA());goStep(Math.max(2,Math.min(4,chA().step||2)));chSpread();chUI();autoSave(true);toast(`🗑️ ${gone.name} removed`)}
 $('charBar').onclick=e=>{const d=e.target.closest('[data-delc]');if(d){e.stopPropagation();chDel(+d.dataset.delc);return}const b=e.target.closest('.ctab');if(!b)return;if(b.dataset.add)chAdd();else chSwitch(+b.dataset.c)};
-$('chAdd2').onclick=chAdd;$('chDel').onclick=()=>chDel(CH.cur);
+$('chAdd2').onclick=()=>chAdd();$('chDel').onclick=()=>chDel(CH.cur);
 $('chName').oninput=e=>{chA().name=e.target.value.trim()||'Buddy';renderChars();renderKeys()};
 $('chEmos').onclick=e=>{const b=e.target.closest('[data-e]');if(!b)return;chA().emo=b.dataset.e;renderChars();renderKeys()};
 $('chX').oninput=e=>{const p=chA().place;p.x=+e.target.value;p.auto=false};

@@ -327,3 +327,9 @@ Built from Version 6 (V6 stays frozen in v6_2026-11-27/, last live V6 = 17958080
 - AI check-up. 🤖 Sort with AI now goes through the site's own helper (/api/ai → Vercel AI Gateway, Claude Haiku first) instead of the old Claude page. It needs the owner to unlock Vercel's free AI credits once (card check, no charge); until then it says so clearly. Doodle guesser: looks at the drawing 6 ways and averages (umbrella now guessed right), and asks the website AI too when it's on. Checked OK: AI dots, AI places joints, learn body, AI cut-out, 3D head.
 - Zero-cost AI (owner decision): removed the Vercel AI Gateway helper. 🤖 Sort with AI now uses Chrome's built-in AI (Gemini Nano, on the user's computer, free) and looks at one picture at a time; without it, the app says so and name-based sorting still works. The Draw pad also asks Chrome's built-in AI when available.
 - 30 Nov 2026: all of the above moved to the main link (wiggle-buddy.vercel.app) after the owner's OK.
+
+# Version 10 (started 7 Dec 2026, owner's request; Version 8 frozen = main at a708da4)
+Goal: make office-sitcom Shorts like the Scaler "Manager discovered AI" Short. Voice lip sync comes later.
+- Alive: characters breathe, sway and blink gently while the background stays still (🌬️ Alive tick box in Animate).
+- Gestures: point, shrug, cross arms, panic, think, facepalm, explain, talk, nod, shake head, angry, thumbs up. Choose how long each one lasts.
+- Several picture characters in one scene: ➕ now asks "one picture" or "separate part pictures", so a Boss and an IT guy can stand together.
