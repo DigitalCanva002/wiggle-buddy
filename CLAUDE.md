@@ -8,4 +8,5 @@
 - AI models run in the browser with onnxruntime-web (`lib/ort/`). Big models load from Hugging Face; small ones are packed as `.wasm` data files in `lib/`.
 - `window.WB` exposes debug handles used by the headless browser tests.
 - Before shipping a change: syntax-check the script, then test in headless Chrome (load demo kit → build → steps), look at screenshots.
+- Token-saving notes and pending plan: `docs/TOKEN_SAVING.md`. Read only what a task needs; never read all of `index.html` at once.
 - Next planned work: layout / UI rework (stage and timeline too small), then home-made models trained on free Kaggle GPU. See `docs/BACKLOG.md`.
