@@ -8,7 +8,8 @@ Why sessions use up tokens fast:
 Unused video tools do NOT spend vidIQ or ElevenLabs credits. They only add to Claude usage by being listed.
 
 Plan (pending the owner's yes):
-- [ ] Split `index.html` into smaller files (layout, styles, timeline, builder, AI models). Same site, much cheaper edits.
+- [x] Step 1 (23 Dec): `index.html` split into layout (40 KB), `css/app.css` (32 KB) and `js/app.js` (392 KB). Same site, tested pixel-identical.
+- [ ] Step 2: cut `js/app.js` into feature files (needs the `{ }` wrapper removed carefully; test every section).
 - [ ] Move old Version Log entries to `docs/VERSION_LOG_ARCHIVE.md`, keep recent ones in the main log.
 
 Owner's own steps:

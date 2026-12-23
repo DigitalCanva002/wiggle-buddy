@@ -332,3 +332,4 @@ Built from Version 6 (V6 stays frozen in v6_2026-11-27/, last live V6 = 17958080
 
 ## Notes — 18 Dec 2026
 - Added `docs/TOKEN_SAVING.md` (why usage runs high, plan to split `index.html`). No change to the app.
+- 23 Dec 2026: split `index.html` into `index.html` (layout), `css/app.css` (styles) and `js/app.js` (script). No change to how the app looks or works; headless test pixel-identical, no errors.
